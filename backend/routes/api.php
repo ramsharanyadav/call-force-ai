@@ -1,10 +1,33 @@
 <?php
 use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\OrganizationController;
+use App\Http\Controllers\Api\PackageController;
+use App\Http\Controllers\Api\PackagePurchaseController;
 use Illuminate\Support\Facades\Route;
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:5,1');
 Route::middleware('auth:sanctum')->group(function():void {
-    Route::get('/auth/me',[AuthController::class,'me']);
-    Route::post('/auth/logout',[AuthController::class,'logout']);
-    Route::apiResource('admin-users',AdminUserController::class)->middleware('permission:admins.manage');
+ Route::get('/auth/me',[AuthController::class,'me']);
+ Route::post('/auth/logout',[AuthController::class,'logout']);
+ Route::apiResource('admin-users',AdminUserController::class)->middleware('permission:admins.manage');
+ Route::get('/organizations/export',[OrganizationController::class,'export'])->middleware('permission:organizations.export');
+ Route::post('/organizations/bulk',[OrganizationController::class,'bulk'])->middleware('permission:organizations.manage');
+ Route::patch('/organizations/{organization}/status',[OrganizationController::class,'updateStatus'])->middleware('permission:organizations.manage');
+ Route::get('/organizations',[OrganizationController::class,'index'])->middleware('permission:organizations.view');
+ Route::post('/organizations',[OrganizationController::class,'store'])->middleware('permission:organizations.manage');
+ Route::get('/organizations/{organization}',[OrganizationController::class,'show'])->middleware('permission:organizations.view');
+ Route::match(['put','patch'],'/organizations/{organization}',[OrganizationController::class,'update'])->middleware('permission:organizations.manage');
+ Route::delete('/organizations/{organization}',[OrganizationController::class,'destroy'])->middleware('permission:organizations.manage');
+ Route::get('/agents',[AgentController::class,'index'])->middleware('permission:agents.view');
+ Route::post('/agents',[AgentController::class,'store'])->middleware('permission:agents.manage');
+ Route::get('/agents/{agent}',[AgentController::class,'show'])->middleware('permission:agents.view');
+ Route::match(['put','patch'],'/agents/{agent}',[AgentController::class,'update'])->middleware('permission:agents.manage');
+ Route::delete('/agents/{agent}',[AgentController::class,'destroy'])->middleware('permission:agents.manage');
+ Route::get('/package-purchases',[PackagePurchaseController::class,'index'])->middleware('permission:packages.manage');
+ Route::get('/packages',[PackageController::class,'index'])->middleware('permission:packages.manage');
+ Route::post('/packages',[PackageController::class,'store'])->middleware('permission:packages.manage');
+ Route::get('/packages/{package}',[PackageController::class,'show'])->middleware('permission:packages.manage');
+ Route::match(['put','patch'],'/packages/{package}',[PackageController::class,'update'])->middleware('permission:packages.manage');
+ Route::delete('/packages/{package}',[PackageController::class,'destroy'])->middleware('permission:packages.manage');
 });
