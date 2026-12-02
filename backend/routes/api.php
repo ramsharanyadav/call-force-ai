@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\OrganizationWalletController;
 use Illuminate\Support\Facades\Route;
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:5,1');
 Route::post('/payments/webhook',[PaymentController::class,'webhook'])->name('payments.webhook');
@@ -23,6 +24,8 @@ Route::middleware('auth:sanctum')->group(function():void {
  Route::get('/organizations',[OrganizationController::class,'index'])->middleware('permission:organizations.view');
  Route::post('/organizations',[OrganizationController::class,'store'])->middleware('permission:organizations.manage');
  Route::get('/organizations/{organization}',[OrganizationController::class,'show'])->middleware('permission:organizations.view');
+ Route::get('/organizations/{organization}/wallet',[OrganizationWalletController::class,'show'])->middleware('permission:organizations.view');
+ Route::get('/organizations/{organization}/wallet/transactions',[OrganizationWalletController::class,'transactions'])->middleware('permission:finance.view');
  Route::match(['put','patch'],'/organizations/{organization}',[OrganizationController::class,'update'])->middleware('permission:organizations.manage');
  Route::delete('/organizations/{organization}',[OrganizationController::class,'destroy'])->middleware('permission:organizations.manage');
  Route::get('/agents',[AgentController::class,'index'])->middleware('permission:agents.view');

@@ -5,16 +5,15 @@ namespace App\Services\Payments;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackagePurchase;
-use App\Models\Wallet;
-use App\Models\WalletTransaction;
 use App\Payments\Contracts\PaymentProvider;
 use App\Payments\PaymentWebhook;
+use App\Services\WalletService;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class PaymentService
 {
-    public function __construct(private readonly PaymentProvider $provider) {}
+    public function __construct(private readonly PaymentProvider $provider, private readonly WalletService $wallets) {}
 
     public function startCheckout(Organization $organization, Package $package, string $idempotencyKey): array
     {
@@ -140,29 +139,12 @@ final class PaymentService
             return;
         }
 
-        $wallet = Wallet::query()->where('organization_id', $purchase->organization_id)->lockForUpdate()->first();
-        if (! $wallet) {
-            $wallet = Wallet::query()->create([
-                'organization_id' => $purchase->organization_id,
-                'balance_paise' => 0,
-                'currency' => $purchase->currency,
-            ]);
-            $wallet = Wallet::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
-        }
-
-        $wallet->balance_paise += $purchase->credit_paise;
-        $wallet->save();
-
-        WalletTransaction::query()->create([
-            'wallet_id' => $wallet->id,
-            'type' => 'credit',
-            'amount_paise' => $purchase->credit_paise,
-            'balance_after_paise' => $wallet->balance_paise,
-            'reference_type' => PackagePurchase::class,
-            'reference_id' => $purchase->id,
-            'idempotency_key' => 'purchase:'.$purchase->id,
-            'description' => 'Wallet credit for '.$purchase->package_name,
-        ]);
+        $this->wallets->credit(
+            $purchase->organization()->firstOrFail(),
+            (int) $purchase->credit_paise,
+            $purchase,
+            'Wallet credit for '.$purchase->package_name,
+        );
 
         $purchase->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     }

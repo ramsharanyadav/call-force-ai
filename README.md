@@ -74,7 +74,7 @@ Configure custom emails/passwords with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWOR
 - Stripe INR Checkout requires a package price of at least 50 paise (₹0.50). Successful Checkout creation redirects directly to Stripe-hosted Checkout.
 - Finance call ledger, exports, organization summaries, and dashboard metrics.
 - CSV/XLSX campaign import with E.164 outbound numbers and preserved contact context/custom columns, database queue dispatch, fake dialer outcomes, controls, progress, and CSV reports.
-- Demo data: 50 organizations, 200 agents, 20,000 wallet-credit transactions, and sample campaigns. The seeder skips demo records in production.
+- Demo data: 50 organizations, 200 agents, 20,000 fake calls with matching wallet debit entries, wallet credits, and sample campaigns. The seeder skips demo records in production.
 
 Run backend tests from `backend/` with:
 
@@ -94,7 +94,7 @@ The Stripe replay test sends the same valid signed event twice and checks the wa
 
 ## Schema and wallet notes
 
-Migrations in `backend/database/migrations/` define the schema. Money is stored as integer paise. Each organization has one wallet with a current balance, plus append-only credit/debit transaction snapshots (amount and balance after). Wallet mutations lock the wallet row and write the matching transaction atomically. Call costs and revenue are immutable per-call snapshots; profit is revenue minus cost.
+Migrations in `backend/database/migrations/` define the schema. Money is stored as integer paise. Each organization gets one wallet automatically, plus append-only credit/debit transaction snapshots (amount and balance after). `WalletService` locks the wallet row and writes the matching transaction atomically. A unique reference pair prevents applying one purchase/call twice. Call costs and revenue are immutable per-call snapshots; profit is revenue minus cost.
 
 Indexes support the common lookup paths: organization email and status/date listing; wallet history and polymorphic references; agent organization/status; active package listing; organization/status purchase history; unique checkout idempotency and gateway references; unique `(gateway, event_id)` webhook delivery; call finance filters by organization, agent, status, and time; campaign history and active-agent checks; and contact deduplication, queue status, and active-number conflict checks. Foreign keys preserve purchase/finance history, cascade campaign contacts with their campaign, and connect agents, wallets, calls, and campaigns to their owning records. Sanctum and Spatie migrations include their token and permission lookup indexes.
 
@@ -104,7 +104,10 @@ Indexes support the common lookup paths: organization email and status/date list
 - Keep Laravel API and React/Vite SPA as separate apps; use Sanctum bearer tokens and Spatie roles/permissions, enforced on the API.
 - Seed one local login for each role. Keep example credentials disposable and configure real local passwords in `.env`.
 - Store all money as integer paise. Keep the wallet balance as the current total and append immutable transaction rows for every credit/debit; lock the wallet during updates.
-- Credit a wallet only after a verified successful payment event. Route payment orchestration through a provider contract so another gateway can be added as an adapter.
+- Keep the existing `balance_paise` and `amount_paise` names to make the integer currency unit explicit. Enforce one ledger row per polymorphic reference with a database unique index.
+- Allow a completed call to debit below zero so fake call completion is never blocked by a low wallet balance; the negative balance remains visible for staff follow-up.
+- Let Support view wallet balances but restrict transaction history to Super Admin and Finance. Provide no API for direct balance edits.
+- Credit a wallet only after a signed webhook or a server-verified successful Stripe Checkout session. Route payment orchestration through a provider contract so another gateway can be added as an adapter.
 - Store gateway credentials encrypted in the database when configured in the admin panel; display only a masked publishable-key suffix. Environment credentials remain supported for local/test setup.
 - Snapshot each fake dial attempt in the call ledger. Unanswered/declined/failed attempts have zero billed cost and revenue; answered calls carry the configured cost and wallet debit. Profit is revenue minus cost and margin is returned in basis points.
 - Simulate telephony with queued campaign jobs. Staff create campaigns on behalf of a selected organization; there is no separate customer organization login. Use a configurable fake dialer, organization concurrency limit, E.164 numbers, upload caps, and per-agent active-campaign guard.

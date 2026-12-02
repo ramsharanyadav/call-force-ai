@@ -19,14 +19,13 @@ class OrganizationController extends Controller
  {
   $filters=$request->validated();
   $query=$this->organizations->apply($filters)->withCount('agents')->orderByDesc('created_at')->orderByDesc('id');
-  if($request->user()->can('finance.view'))$query->with('wallet');
+  $query->with('wallet');
   return OrganizationResource::collection($query->paginate((int)($filters['per_page']??20))->withQueryString());
  }
  public function store(StoreOrganizationRequest $request):JsonResponse
  {
   $organization=DB::transaction(function()use($request):Organization {
    $organization=Organization::create($request->validated());
-   $organization->wallet()->create(['balance_paise'=>0,'currency'=>'INR']);
    return $organization;
   });
   return (new OrganizationResource($organization->load('wallet')->loadCount('agents')))->response()->setStatusCode(201);
@@ -34,7 +33,7 @@ class OrganizationController extends Controller
  public function show(Organization $organization):OrganizationResource
  {
   $organization->load(['agents:id,organization_id,name,status'])->loadCount('agents');
-  if(request()->user()->can('finance.view'))$organization->load(['wallet.transactions'=>fn($q)=>$q->latest()->limit(25)]);
+  $organization->load('wallet');
   return new OrganizationResource($organization);
  }
  public function update(UpdateOrganizationRequest $request,Organization $organization):OrganizationResource

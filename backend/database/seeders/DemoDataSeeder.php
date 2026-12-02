@@ -7,8 +7,11 @@ use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Organization;
+use App\Models\Package;
+use App\Models\PackagePurchase;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\WalletService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +20,7 @@ class DemoDataSeeder extends Seeder
     private const ORGANIZATION_COUNT = 50;
     private const AGENTS_PER_ORGANIZATION = 4;
     private const WALLET_CREDIT_COUNT = 20000;
+    private const CALL_COUNT = 20000;
 
     public function run(): void
     {
@@ -31,10 +35,15 @@ class DemoDataSeeder extends Seeder
             $organization->wallet()->firstOrCreate([], ['balance_paise' => 0, 'currency' => 'INR'])
         );
 
-        $this->seedWalletCredits($wallets);
+        $demoPackage = Package::query()->firstOrCreate(
+            ['name' => 'Demo Wallet Top-up'],
+            ['description' => 'Fake seeded package purchase for ledger examples', 'price_paise' => 1000, 'credit_paise' => 1000, 'is_active' => true],
+        );
+        $this->seedWalletCredits($wallets, $organizations->keyBy('id'), $demoPackage);
+        $this->seedCallLedgerDebits($organizations);
         $this->seedCampaignSamples($organizations);
 
-        $this->command?->info('Demo data is ready: 50 organizations, 200 agents, and 20,000 wallet credit transactions.');
+        $this->command?->info('Demo data is ready: 50 organizations, 200 agents, 20,000 calls, and balanced wallet ledgers.');
     }
 
     private function seedOrganizations()
@@ -80,17 +89,22 @@ class DemoDataSeeder extends Seeder
         }
     }
 
-    private function seedWalletCredits($wallets): void
+    private function seedWalletCredits($wallets, $organizationsById, Package $package): void
     {
-        DB::transaction(function () use ($wallets): void {
+        DB::transaction(function () use ($wallets, $organizationsById, $package): void {
             $existing = WalletTransaction::query()->where('idempotency_key', 'like', 'seed:wallet:%')->count();
             if ($existing >= self::WALLET_CREDIT_COUNT) {
                 return;
+            }
+            if ($existing > 0) {
+                throw new \RuntimeException('Wallet credit seed data is incomplete; refusing to alter an append-only ledger.');
             }
 
             $walletIds = $wallets->pluck('id')->all();
             $balances = Wallet::query()->whereIn('id', $walletIds)->pluck('balance_paise', 'id')->map(fn ($balance) => (int) $balance)->all();
             $batch = [];
+            $purchaseBatch = [];
+            $nextPurchaseId = ((int) DB::table('package_purchases')->max('id')) + 1;
             $now = now();
 
             for ($sequence = $existing + 1; $sequence <= self::WALLET_CREDIT_COUNT; $sequence++) {
@@ -100,34 +114,137 @@ class DemoDataSeeder extends Seeder
                 $balances[$walletId] += $amount;
                 $dayInHistory = intdiv($sequence - 1, count($walletIds));
                 $createdAt = $now->copy()->subDays(399 - $dayInHistory);
+                $purchaseId = $nextPurchaseId + ($sequence - $existing - 1);
+                $organization = $organizationsById[$wallets[$walletIndex]->organization_id];
+
+                $purchaseBatch[] = [
+                    'id' => $purchaseId,
+                    'organization_id' => $organization->id,
+                    'organization_name' => $organization->name,
+                    'package_id' => $package->id,
+                    'package_name' => $package->name,
+                    'amount_paise' => $amount,
+                    'credit_paise' => $amount,
+                    'currency' => 'INR',
+                    'status' => 'paid',
+                    'gateway' => 'demo_seed',
+                    'gateway_reference' => 'demo_seed_purchase_'.$sequence,
+                    'idempotency_key' => 'seed:purchase:'.$sequence,
+                    'paid_at' => $createdAt,
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
+                ];
 
                 $batch[] = [
                     'wallet_id' => $walletId,
                     'type' => 'credit',
                     'amount_paise' => $amount,
                     'balance_after_paise' => $balances[$walletId],
-                    'reference_type' => 'demo_seed',
-                    'reference_id' => $sequence,
+                    'reference_type' => PackagePurchase::class,
+                    'reference_id' => $purchaseId,
                     'idempotency_key' => 'seed:wallet:'.$sequence,
                     'description' => 'Seeded demo wallet credit',
                     'created_at' => $createdAt,
-                    'updated_at' => $createdAt,
                 ];
 
                 if (count($batch) === 500) {
-                    DB::table('wallet_transactions')->insertOrIgnore($batch);
+                    DB::table('package_purchases')->insert($purchaseBatch);
+                    DB::table('wallet_transactions')->insert($batch);
                     $batch = [];
+                    $purchaseBatch = [];
                 }
             }
 
             if ($batch !== []) {
-                DB::table('wallet_transactions')->insertOrIgnore($batch);
+                DB::table('package_purchases')->insert($purchaseBatch);
+                DB::table('wallet_transactions')->insert($batch);
             }
 
             foreach ($balances as $walletId => $balance) {
                 Wallet::query()->whereKey($walletId)->update(['balance_paise' => $balance]);
             }
         });
+    }
+
+    private function seedCallLedgerDebits($organizations): void
+    {
+        DB::transaction(function () use ($organizations): void {
+            $existing = DB::table('call_ledger_entries')->where('call_reference', 'like', 'demo-seed-call-%')->count();
+            if ($existing === self::CALL_COUNT) {
+                return;
+            }
+            if ($existing > 0) {
+                throw new \RuntimeException('Demo call seed data is incomplete; refusing to alter the append-only wallet ledger.');
+            }
+
+            $organizationIds = $organizations->pluck('id')->all();
+            $wallets = Wallet::query()->whereIn('organization_id', $organizationIds)->get()->keyBy('organization_id');
+            $balances = $wallets->mapWithKeys(fn (Wallet $wallet): array => [$wallet->organization_id => (int) $wallet->balance_paise])->all();
+            $agentsByOrganization = Agent::query()->whereIn('organization_id', $organizationIds)->orderBy('id')->get()
+                ->groupBy('organization_id')->map(fn ($agents) => $agents->values());
+            $nextCallId = ((int) DB::table('call_ledger_entries')->max('id')) + 1;
+            $now = now();
+            $callBatch = [];
+            $transactionBatch = [];
+
+            for ($sequence = 1; $sequence <= self::CALL_COUNT; $sequence++) {
+                $organization = $organizations[($sequence - 1) % count($organizationIds)];
+                $organizationId = (int) $organization->id;
+                $agents = $agentsByOrganization->get($organizationId);
+                $agent = $agents[intdiv($sequence - 1, count($organizationIds)) % $agents->count()];
+                $callId = $nextCallId + $sequence - 1;
+                $duration = 20 + (($sequence * 17) % 240);
+                $minutes = max(1, intdiv($duration + 59, 60));
+                $cost = $minutes * (int) config('campaigns.cost_per_minute_paise');
+                $revenue = max(1, $minutes * (int) config('campaigns.revenue_per_minute_paise'));
+                $walletId = (int) $wallets[$organizationId]->id;
+                $balances[$organizationId] -= $revenue;
+                $startedAt = $now->copy()->subDays(399 - intdiv($sequence - 1, count($organizationIds)));
+
+                $callBatch[] = [
+                    'id' => $callId,
+                    'organization_id' => $organizationId,
+                    'agent_id' => $agent->id,
+                    'call_reference' => sprintf('demo-seed-call-%05d', $sequence),
+                    'direction' => $agent->direction,
+                    'status' => 'answered',
+                    'started_at' => $startedAt,
+                    'duration_seconds' => $duration,
+                    'cost_paise' => $cost,
+                    'revenue_paise' => $revenue,
+                    'currency' => $wallets[$organizationId]->currency,
+                    'created_at' => $startedAt,
+                    'updated_at' => $startedAt,
+                ];
+                $transactionBatch[] = [
+                    'wallet_id' => $walletId,
+                    'type' => 'debit',
+                    'amount_paise' => $revenue,
+                    'balance_after_paise' => $balances[$organizationId],
+                    'reference_type' => CallLedgerEntry::class,
+                    'reference_id' => $callId,
+                    'idempotency_key' => 'seed:call:'.$callId,
+                    'description' => 'Seeded demo call charge',
+                    'created_at' => $now,
+                ];
+
+                if (count($callBatch) === 500) {
+                    DB::table('call_ledger_entries')->insert($callBatch);
+                    DB::table('wallet_transactions')->insert($transactionBatch);
+                    $callBatch = [];
+                    $transactionBatch = [];
+                }
+            }
+
+            if ($callBatch !== []) {
+                DB::table('call_ledger_entries')->insert($callBatch);
+                DB::table('wallet_transactions')->insert($transactionBatch);
+            }
+
+            foreach ($balances as $organizationId => $balance) {
+                Wallet::query()->where('organization_id', $organizationId)->update(['balance_paise' => $balance]);
+            }
+        }, attempts: 3);
     }
 
     private function seedCampaignSamples($organizations): void
@@ -170,9 +287,7 @@ class DemoDataSeeder extends Seeder
                 'last_attempt_at' => $attemptedAt,
             ])->save();
 
-            if ($contact->status === 'ended') {
-                $this->seedCompletedCall($completed, $agent, $contact, $cost, $revenue);
-            }
+            if ($contact->status === 'ended') $this->seedCompletedCall($completed, $agent, $contact, $cost, $revenue);
         }
 
         $stopped = Campaign::query()->firstOrCreate(
@@ -200,44 +315,26 @@ class DemoDataSeeder extends Seeder
 
     private function seedCompletedCall(Campaign $campaign, Agent $agent, CampaignContact $contact, int $cost, int $revenue): void
     {
-        DB::transaction(function () use ($campaign, $agent, $contact, $cost, $revenue): void {
-            $wallet = Wallet::query()->where('organization_id', $campaign->organization_id)->lockForUpdate()->firstOrFail();
-            $idempotencyKey = 'campaign-contact:'.$contact->id;
-            if ($wallet->balance_paise < $revenue) {
-                return;
-            }
+        $call = CallLedgerEntry::query()->firstOrCreate(
+            ['call_reference' => 'campaign-contact-'.$contact->id],
+            [
+                'organization_id' => $campaign->organization_id,
+                'agent_id' => $agent->id,
+                'direction' => 'outbound',
+                'status' => 'answered',
+                'started_at' => $contact->last_attempt_at,
+                'duration_seconds' => $contact->duration_seconds,
+                'cost_paise' => $cost,
+                'revenue_paise' => $revenue,
+                'currency' => 'INR',
+            ],
+        );
 
-            CallLedgerEntry::query()->updateOrCreate(
-                ['call_reference' => 'campaign-contact-'.$contact->id],
-                [
-                    'organization_id' => $campaign->organization_id,
-                    'agent_id' => $agent->id,
-                    'direction' => 'outbound',
-                    'status' => 'answered',
-                    'started_at' => $contact->last_attempt_at,
-                    'duration_seconds' => $contact->duration_seconds,
-                    'cost_paise' => $cost,
-                    'revenue_paise' => $revenue,
-                    'currency' => $wallet->currency,
-                ],
-            );
-
-            if (WalletTransaction::query()->where('idempotency_key', $idempotencyKey)->exists()) {
-                return;
-            }
-
-            $wallet->balance_paise -= $revenue;
-            $wallet->save();
-            WalletTransaction::query()->create([
-                'wallet_id' => $wallet->id,
-                'type' => 'debit',
-                'amount_paise' => $revenue,
-                'balance_after_paise' => $wallet->balance_paise,
-                'reference_type' => CampaignContact::class,
-                'reference_id' => $contact->id,
-                'idempotency_key' => $idempotencyKey,
-                'description' => 'Seeded demo campaign call charge',
-            ]);
-        });
+        app(WalletService::class)->debit(
+            $campaign->organization()->firstOrFail(),
+            $revenue,
+            $call,
+            'Seeded demo campaign call charge',
+        );
     }
 }

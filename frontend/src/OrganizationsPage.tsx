@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import './OrganizationsPage.css'
 import AppHeader from './AppHeader'
 
-type Transaction = { id: number; type: string; amount_paise: number; balance_after_paise: number; description: string | null; created_at: string }
+type Transaction = { id: number; type: 'credit' | 'debit'; amount_paise: number; balance_after_paise: number; reference_type: string; reference_id: number; description: string | null; created_at: string }
 type Agent = { id: number; name: string; status: string }
 type Org = {
   id: number; name: string; contact_email: string | null; contact_phone: string | null; status: 'active' | 'inactive'
@@ -26,6 +26,11 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
   const [editing, setEditing] = useState<Org | null | false>(false)
   const [form, setForm] = useState<FormData>(blankForm)
   const [detail, setDetail] = useState<Org | null>(null)
+  const [walletTransactions, setWalletTransactions] = useState<Transaction[]>([])
+  const [walletTransactionType, setWalletTransactionType] = useState('')
+  const [walletPage, setWalletPage] = useState(1)
+  const [walletLastPage, setWalletLastPage] = useState(1)
+  const [walletLoading, setWalletLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const canManage = permissions.includes('organizations.manage')
@@ -99,8 +104,26 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
   }
 
   async function showDetail(org: Org) {
-    try { const result = await request('/organizations/' + org.id); setDetail(result.data) }
+    try {
+      const result = await request('/organizations/' + org.id)
+      setDetail(result.data)
+      setWalletTransactions([]); setWalletTransactionType(''); setWalletPage(1)
+      if (permissions.includes('finance.view')) await loadWalletTransactions(org.id, 1, '')
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load details') }
+  }
+
+  async function loadWalletTransactions(organizationId: number, targetPage = 1, type = walletTransactionType) {
+    setWalletLoading(true)
+    try {
+      const params = new URLSearchParams({ page: String(targetPage), per_page: '10' })
+      if (type) params.set('type', type)
+      const result = await request('/organizations/' + organizationId + '/wallet/transactions?' + params)
+      setWalletTransactions(result.data)
+      setWalletPage(result.meta.current_page)
+      setWalletLastPage(result.meta.last_page)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load wallet transactions') }
+    finally { setWalletLoading(false) }
   }
 
   async function exportCsv() {
@@ -149,6 +172,6 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
       <fieldset><legend>Features</legend>{(['sms_enabled', 'call_transfer_enabled', 'caller_memory_enabled'] as const).map((key, i) => <label className="org-check" key={key}><input type="checkbox" checked={form[key]} onChange={e => setForm({ ...form, [key]: e.target.checked })} />{['SMS', 'Call transfer', 'Caller memory'][i]}</label>)}</fieldset>
       <div className="org-modal-actions"><button type="button" className="secondary" onClick={() => setEditing(false)}>Cancel</button><button className="primary">{editing ? 'Save changes' : 'Create organization'}</button></div>
     </form></div>}
-    {detail && <div className="org-overlay" onClick={() => setDetail(null)}><section className="org-modal org-detail" onClick={e => e.stopPropagation()}><button className="close" onClick={() => setDetail(null)}>×</button><small>ORGANIZATION</small><h2>{detail.name}</h2><p>{detail.contact_email || 'No email'} · {detail.status}</p><div className="detail-wallet"><span>Wallet balance</span><b>{rupees(detail.wallet?.balance_paise ?? 0)}</b></div><h3>Agents ({detail.agents?.length ?? 0})</h3>{detail.agents?.length ? detail.agents.map(a => <p key={a.id}>{a.name} <span>{a.status}</span></p>) : <p>No agents yet.</p>}<h3>Recent wallet transactions</h3>{detail.wallet?.transactions?.length ? detail.wallet.transactions.map(t => <p className="detail-transaction" key={t.id}><span>{t.description || t.type}</span><b>{t.type} {rupees(t.amount_paise)}</b></p>) : <p>No transactions yet.</p>}</section></div>}
+    {detail && <div className="org-overlay" onClick={() => setDetail(null)}><section className="org-modal org-detail" onClick={e => e.stopPropagation()}><button className="close" onClick={() => setDetail(null)}>×</button><small>ORGANIZATION</small><h2>{detail.name}</h2><p>{detail.contact_email || 'No email'} · {detail.status}</p><div className="detail-wallet"><span>Wallet balance</span><b>{rupees(detail.wallet?.balance_paise ?? 0)}</b></div><h3>Agents ({detail.agents?.length ?? 0})</h3>{detail.agents?.length ? detail.agents.map(a => <p key={a.id}>{a.name} <span>{a.status}</span></p>) : <p>No agents yet.</p>}{permissions.includes('finance.view')&&<><div className="wallet-ledger-heading"><h3>Wallet transactions</h3><select aria-label="Filter wallet transactions by type" value={walletTransactionType} onChange={e=>{setWalletTransactionType(e.target.value);void loadWalletTransactions(detail.id,1,e.target.value)}}><option value="">All types</option><option value="credit">Credits</option><option value="debit">Debits</option></select></div><div className="wallet-ledger-wrap"><table className="wallet-ledger"><thead><tr><th>Type</th><th>Amount</th><th>Balance after</th><th>Reference</th><th>Date</th></tr></thead><tbody>{walletTransactions.map(t=><tr key={t.id}><td><span className={'wallet-ledger-type '+t.type}>{t.type}</span></td><td>{rupees(t.amount_paise)}</td><td>{rupees(t.balance_after_paise)}</td><td>{t.reference_type.split('\\').pop()?.replace('CallLedgerEntry','Call')||'Reference'} #{t.reference_id}<small>{t.description}</small></td><td>{new Date(t.created_at).toLocaleString()}</td></tr>)}</tbody></table>{walletLoading&&<p className="wallet-ledger-empty">Loading transactions…</p>}{!walletLoading&&walletTransactions.length===0&&<p className="wallet-ledger-empty">No transactions found.</p>}</div><div className="wallet-ledger-pagination"><span>Page {walletPage} of {walletLastPage}</span><div><button disabled={walletPage<=1||walletLoading} onClick={()=>void loadWalletTransactions(detail.id,walletPage-1)}>Previous</button><button disabled={walletPage>=walletLastPage||walletLoading} onClick={()=>void loadWalletTransactions(detail.id,walletPage+1)}>Next</button></div></div></>}</section></div>}
   </main>
 }

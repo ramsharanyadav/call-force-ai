@@ -5,8 +5,7 @@ namespace App\Jobs;
 use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\Wallet;
-use App\Models\WalletTransaction;
+use App\Services\WalletService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,9 +19,10 @@ class CompleteCampaignContactJob implements ShouldQueue
 
     public function __construct(public readonly int $contactId) {}
 
-    public function handle(): void
+    public function handle(?WalletService $wallets = null): void
     {
-        $campaignId = DB::transaction(function (): ?int {
+        $wallets ??= app(WalletService::class);
+        $campaignId = DB::transaction(function () use ($wallets): ?int {
             $existing = CampaignContact::query()->find($this->contactId);
             if (! $existing) {
                 return null;
@@ -39,33 +39,10 @@ class CompleteCampaignContactJob implements ShouldQueue
                 return $campaign->id;
             }
 
-            $wallet = Wallet::query()->where('organization_id', $campaign->organization_id)->lockForUpdate()->first();
             $minutes = max(1, intdiv($contact->duration_seconds + 59, 60));
             $cost = $minutes * config('campaigns.cost_per_minute_paise');
             $revenue = $minutes * config('campaigns.revenue_per_minute_paise');
-
-            if (! $wallet || $wallet->balance_paise < $revenue) {
-                $contact->forceFill(['status' => 'failed', 'last_error' => 'Insufficient wallet balance'])->save();
-                CallLedgerEntry::query()->where('call_reference', 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts)
-                    ->update(['status' => 'failed']);
-                $this->finishIfComplete($campaign);
-                return $campaign->id;
-            }
-
-            $wallet->balance_paise -= $revenue;
-            $wallet->save();
-            WalletTransaction::query()->create([
-                'wallet_id' => $wallet->id,
-                'type' => 'debit',
-                'amount_paise' => $revenue,
-                'balance_after_paise' => $wallet->balance_paise,
-                'reference_type' => CampaignContact::class,
-                'reference_id' => $contact->id,
-                'idempotency_key' => 'campaign-contact:'.$contact->id,
-                'description' => 'Call charge for '.$contact->phone_e164,
-            ]);
-
-            CallLedgerEntry::query()->updateOrCreate(
+            $call = CallLedgerEntry::query()->updateOrCreate(
                 ['call_reference' => 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts],
                 [
                     'organization_id' => $campaign->organization_id,
@@ -76,8 +53,15 @@ class CompleteCampaignContactJob implements ShouldQueue
                     'duration_seconds' => $contact->duration_seconds,
                     'cost_paise' => $cost,
                     'revenue_paise' => $revenue,
-                    'currency' => $wallet->currency,
+                    'currency' => 'INR',
                 ],
+            );
+
+            $wallets->debit(
+                $campaign->organization()->firstOrFail(),
+                $revenue,
+                $call,
+                'Call charge for '.$contact->phone_e164,
             );
 
             $contact->forceFill(['status' => 'ended', 'cost_paise' => $cost, 'revenue_paise' => $revenue, 'last_error' => null])->save();

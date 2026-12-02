@@ -5,3 +5,21 @@
 .org-overlay .org-modal>button.close:hover{transform:rotate(90deg);border-color:#a8c9b5;background:#eaf5ee;color:#147b58}
 .org-overlay .org-modal>button.close:focus-visible{outline:3px solid #16835f40;outline-offset:2px}
 @media(max-width:480px){.org-overlay .org-modal{padding:54px 20px 22px}.org-overlay .org-modal>button.close{top:12px;right:12px;width:38px;height:38px}}
+.org-overlay .org-modal.org-detail{width:min(100%,960px)}
+.org-detail .wallet-ledger-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px}
+.org-detail .wallet-ledger-heading h3{margin:0}
+.org-detail .wallet-ledger-heading select{min-height:38px;padding:0 10px;border:1px solid #d8e0dc;border-radius:7px;background:#fff;color:#243d32}
+.org-detail .wallet-ledger-wrap{max-width:100%;overflow:auto;margin-top:10px;border:1px solid #e1e9e4;border-radius:9px;background:#fff}
+.org-detail .wallet-ledger{width:100%;min-width:720px;border-collapse:collapse;text-align:left;font-size:12px}
+.org-detail .wallet-ledger th{position:sticky;top:0;background:#f8faf9;color:#718078;font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+.org-detail .wallet-ledger th,.org-detail .wallet-ledger td{padding:10px 11px;border-bottom:1px solid #edf1ee;white-space:nowrap}
+.org-detail .wallet-ledger td small{display:block;max-width:210px;margin-top:3px;color:#85918b;overflow:hidden;text-overflow:ellipsis}
+.org-detail .wallet-ledger-type{display:inline-block;padding:4px 7px;border-radius:99px;text-transform:capitalize;font-size:10px;font-weight:700}
+.org-detail .wallet-ledger-type.credit{background:#e4f6ed;color:#08764e}
+.org-detail .wallet-ledger-type.debit{background:#fff0ed;color:#9a4a3e}
+.org-detail .wallet-ledger-empty{padding:20px;text-align:center;color:#788680}
+.org-detail .wallet-ledger-pagination{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:#718078;font-size:12px}
+.org-detail .wallet-ledger-pagination>div{display:flex;gap:7px}
+.org-detail .wallet-ledger-pagination button{padding:7px 10px;border:1px solid #d8e0dc;border-radius:7px;background:#fff;color:#365247;cursor:pointer}
+.org-detail .wallet-ledger-pagination button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.org-detail .wallet-ledger-heading{align-items:flex-start;flex-direction:column}.org-overlay .org-modal.org-detail{padding:54px 20px 22px}.org-detail .wallet-ledger-pagination{align-items:flex-start;gap:10px;flex-direction:column}}

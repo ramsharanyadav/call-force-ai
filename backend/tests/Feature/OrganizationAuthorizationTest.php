@@ -12,14 +12,14 @@ class OrganizationAuthorizationTest extends TestCase
  public function test_support_can_read_organizations_without_finance_data():void
  {
   $org=Organization::create(['name'=>'Support Org','status'=>'active']);
-  $org->wallet()->create(['balance_paise'=>5400,'currency'=>'INR']);
+  $org->wallet()->update(['balance_paise'=>5400]);
   $user=User::factory()->create();$user->assignRole('Support');
-  $this->actingAs($user)->getJson('/api/organizations/'.$org->id)->assertOk()->assertJsonPath('data.name','Support Org')->assertJsonMissingPath('data.wallet');
+  $this->actingAs($user)->getJson('/api/organizations/'.$org->id)->assertOk()->assertJsonPath('data.name','Support Org')->assertJsonPath('data.wallet.balance_paise',5400)->assertJsonMissingPath('data.wallet.transactions');
  }
  public function test_finance_can_read_wallet_data_but_cannot_edit_organizations():void
  {
   $org=Organization::create(['name'=>'Finance Org','status'=>'active']);
-  $org->wallet()->create(['balance_paise'=>5400,'currency'=>'INR']);
+  $org->wallet()->update(['balance_paise'=>5400]);
   $user=User::factory()->create();$user->assignRole('Finance');
   $this->actingAs($user)->getJson('/api/organizations/'.$org->id)->assertOk()->assertJsonPath('data.wallet.balance_paise',5400);
   $this->actingAs($user)->patchJson('/api/organizations/'.$org->id,['name'=>'Changed'])->assertForbidden();

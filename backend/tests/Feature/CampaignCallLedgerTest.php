@@ -9,7 +9,6 @@ use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
 use App\Models\Organization;
-use App\Models\Wallet;
 use App\Services\Campaigns\FakeDialer;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
@@ -26,7 +25,7 @@ class CampaignCallLedgerTest extends TestCase
         config(['campaigns.cost_per_minute_paise' => 100, 'campaigns.revenue_per_minute_paise' => 150]);
 
         $organization = Organization::query()->create(['name' => 'Ledger Campaign Org', 'status' => 'active']);
-        Wallet::query()->create(['organization_id' => $organization->id, 'balance_paise' => 10000, 'currency' => 'INR']);
+        $organization->wallet()->update(['balance_paise' => 10000]);
         $agent = Agent::query()->create([
             'organization_id' => $organization->id, 'name' => 'Ledger Agent', 'status' => 'active',
             'direction' => 'outbound', 'channel' => 'web',

@@ -57,7 +57,8 @@ class PaymentCheckoutStatusTest extends TestCase
         $this->actingAs($finance)->getJson('/api/payments/checkout-status?purchase_id='.$purchase->id)
             ->assertOk()->assertJsonPath('data.status', 'pending');
 
-        $this->assertDatabaseMissing('wallets', ['organization_id' => $purchase->organization_id]);
+        $this->assertDatabaseHas('wallets', ['organization_id' => $purchase->organization_id, 'balance_paise' => 0]);
+        $this->assertDatabaseMissing('wallet_transactions', ['reference_type' => PackagePurchase::class, 'reference_id' => $purchase->id]);
     }
 
     private function purchase(): PackagePurchase
