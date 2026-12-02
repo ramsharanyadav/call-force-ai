@@ -15,6 +15,7 @@ Route::post('/payments/webhook',[PaymentController::class,'webhook'])->name('pay
 Route::middleware('auth:sanctum')->group(function():void {
  Route::get('/auth/me',[AuthController::class,'me']);
  Route::post('/auth/logout',[AuthController::class,'logout']);
+ Route::get('/admin-users/options',[AdminUserController::class,'options'])->middleware('permission:admins.manage');
  Route::apiResource('admin-users',AdminUserController::class)->middleware('permission:admins.manage');
  Route::get('/organizations/export',[OrganizationController::class,'export'])->middleware('permission:organizations.export');
  Route::post('/organizations/bulk',[OrganizationController::class,'bulk'])->middleware('permission:organizations.manage');
@@ -32,6 +33,7 @@ Route::middleware('auth:sanctum')->group(function():void {
  Route::get('/package-purchases',[PackagePurchaseController::class,'index'])->middleware('permission:packages.manage');
  Route::post('/payments/checkout',[PaymentController::class,'checkout'])->middleware('permission:payments.manage');
  Route::get('/payments/gateway',[PaymentController::class,'gateway'])->middleware('permission:payments.manage');
+ Route::put('/payments/gateway',[PaymentController::class,'updateGateway'])->middleware('permission:payments.configure');
  Route::get('/finance/calls',[FinanceController::class,'calls'])->middleware('permission:finance.view');
  Route::get('/finance/summary',[FinanceController::class,'summary'])->middleware('permission:finance.view');
  Route::get('/finance/export',[FinanceController::class,'export'])->middleware('permission:finance.export');
@@ -42,6 +44,7 @@ Route::middleware('auth:sanctum')->group(function():void {
  Route::get('/campaigns/{campaign}/contacts',[CampaignController::class,'contacts'])->middleware('permission:campaigns.manage');
  Route::get('/campaigns/{campaign}/progress',[CampaignController::class,'progress'])->middleware('permission:campaigns.manage');
  Route::get('/campaigns/{campaign}/report',[CampaignController::class,'report'])->middleware('permission:campaigns.manage');
+ Route::get('/campaigns/{campaign}/report/export',[CampaignController::class,'exportReport'])->middleware('permission:campaigns.manage');
  Route::post('/campaigns/{campaign}/start',[CampaignController::class,'start'])->middleware('permission:campaigns.manage');
  Route::post('/campaigns/{campaign}/pause',[CampaignController::class,'pause'])->middleware('permission:campaigns.manage');
  Route::post('/campaigns/{campaign}/resume',[CampaignController::class,'resume'])->middleware('permission:campaigns.manage');

@@ -135,12 +135,13 @@ class DemoDataSeeder extends Seeder
         $organization = $organizations->first();
         $agent = Agent::query()->where('organization_id', $organization->id)
             ->where('status', 'active')->where('direction', 'outbound')->orderBy('id')->firstOrFail();
-        $startedAt = now()->subDays(2);
+        $startedAt = now()->startOfMonth()->min(now());
 
         $completed = Campaign::query()->firstOrCreate(
             ['organization_id' => $organization->id, 'name' => 'Demo Completed Campaign'],
             ['agent_id' => $agent->id, 'status' => 'completed', 'started_at' => $startedAt, 'finished_at' => now()->subDay()],
         );
+        $completed->forceFill(['status' => 'completed', 'started_at' => $startedAt, 'finished_at' => now()])->save();
         for ($number = 1; $number <= 12; $number++) {
             $duration = 35 + ($number * 17);
             $minutes = max(1, intdiv($duration + 59, 60));
@@ -159,6 +160,15 @@ class DemoDataSeeder extends Seeder
                     'last_attempt_at' => $attemptedAt,
                 ],
             );
+            $contact->forceFill([
+                'name' => 'Demo Contact '.$number,
+                'status' => 'ended',
+                'attempts' => 1,
+                'duration_seconds' => $duration,
+                'cost_paise' => $cost,
+                'revenue_paise' => $revenue,
+                'last_attempt_at' => $attemptedAt,
+            ])->save();
 
             if ($contact->status === 'ended') {
                 $this->seedCompletedCall($completed, $agent, $contact, $cost, $revenue);
@@ -193,10 +203,26 @@ class DemoDataSeeder extends Seeder
         DB::transaction(function () use ($campaign, $agent, $contact, $cost, $revenue): void {
             $wallet = Wallet::query()->where('organization_id', $campaign->organization_id)->lockForUpdate()->firstOrFail();
             $idempotencyKey = 'campaign-contact:'.$contact->id;
-            if (WalletTransaction::query()->where('idempotency_key', $idempotencyKey)->exists()) {
+            if ($wallet->balance_paise < $revenue) {
                 return;
             }
-            if ($wallet->balance_paise < $revenue) {
+
+            CallLedgerEntry::query()->updateOrCreate(
+                ['call_reference' => 'campaign-contact-'.$contact->id],
+                [
+                    'organization_id' => $campaign->organization_id,
+                    'agent_id' => $agent->id,
+                    'direction' => 'outbound',
+                    'status' => 'answered',
+                    'started_at' => $contact->last_attempt_at,
+                    'duration_seconds' => $contact->duration_seconds,
+                    'cost_paise' => $cost,
+                    'revenue_paise' => $revenue,
+                    'currency' => $wallet->currency,
+                ],
+            );
+
+            if (WalletTransaction::query()->where('idempotency_key', $idempotencyKey)->exists()) {
                 return;
             }
 
@@ -212,21 +238,6 @@ class DemoDataSeeder extends Seeder
                 'idempotency_key' => $idempotencyKey,
                 'description' => 'Seeded demo campaign call charge',
             ]);
-
-            CallLedgerEntry::query()->firstOrCreate(
-                ['call_reference' => 'campaign-contact-'.$contact->id],
-                [
-                    'organization_id' => $campaign->organization_id,
-                    'agent_id' => $agent->id,
-                    'direction' => 'outbound',
-                    'status' => 'answered',
-                    'started_at' => $contact->last_attempt_at,
-                    'duration_seconds' => $contact->duration_seconds,
-                    'cost_paise' => $cost,
-                    'revenue_paise' => $revenue,
-                    'currency' => $wallet->currency,
-                ],
-            );
         });
     }
 }

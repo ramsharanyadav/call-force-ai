@@ -59,12 +59,15 @@ class CampaignService
                 'organization_id' => $organization->id,
                 'agent_id' => $agent->id,
                 'name' => $data['name'],
+                'outbound_number' => $data['outbound_number'],
                 'status' => 'draft',
             ]);
 
             foreach (array_chunk($valid, 500) as $batch) {
                 $campaign->contacts()->createMany(array_map(fn ($row) => [
                     'name' => $row['name'],
+                    'context' => $row['context'],
+                    'custom_fields' => $row['custom_fields'],
                     'phone_e164' => $row['phone'],
                     'status' => 'pending',
                 ], $batch));

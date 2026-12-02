@@ -11,15 +11,10 @@ class DashboardService
     {
         $monthStart = now()->startOfMonth();
         $now = now();
-        $monthTotals = CallLedgerEntry::query()
-            ->whereBetween('started_at', [$monthStart, $now])
-            ->selectRaw('COUNT(*) as calls_count, COALESCE(SUM(cost_paise), 0) as cost_paise, COALESCE(SUM(revenue_paise), 0) as revenue_paise')
-            ->first();
-
         $trendStart = $monthStart->copy()->subMonths(11);
         $monthlyRows = CallLedgerEntry::query()
             ->whereBetween('started_at', [$trendStart, $now])
-            ->selectRaw("DATE_FORMAT(started_at, '%Y-%m') as month, SUM(cost_paise) as cost_paise, SUM(revenue_paise) as revenue_paise")
+            ->selectRaw("DATE_FORMAT(started_at, '%Y-%m') as month, COUNT(*) as calls_count, SUM(cost_paise) as cost_paise, SUM(revenue_paise) as revenue_paise")
             ->groupBy('month')
             ->get()
             ->keyBy('month');
@@ -40,14 +35,15 @@ class DashboardService
             ];
         }
 
-        $cost = (int) $monthTotals->cost_paise;
-        $revenue = (int) $monthTotals->revenue_paise;
+        $currentMonth = $monthlyRows->get($monthStart->format('Y-m'));
+        $cost = (int) ($currentMonth->cost_paise ?? 0);
+        $revenue = (int) ($currentMonth->revenue_paise ?? 0);
 
         return [
             'active_organizations' => Organization::query()->where('status', 'active')->count(),
             'inactive_organizations' => Organization::query()->where('status', 'inactive')->count(),
             'active_agents' => Agent::query()->where('status', 'active')->count(),
-            'calls_this_month' => (int) $monthTotals->calls_count,
+            'calls_this_month' => (int) ($currentMonth->calls_count ?? 0),
             'revenue_this_month_paise' => $revenue,
             'cost_this_month_paise' => $cost,
             'profit_this_month_paise' => $revenue - $cost,

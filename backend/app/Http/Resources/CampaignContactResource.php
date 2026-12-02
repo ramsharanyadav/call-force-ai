@@ -13,6 +13,8 @@ class CampaignContactResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'context' => $this->context,
+            'custom_fields' => $this->custom_fields ?? [],
             'phone_e164' => $this->phone_e164,
             'status' => $this->status,
             'attempts' => $this->attempts,

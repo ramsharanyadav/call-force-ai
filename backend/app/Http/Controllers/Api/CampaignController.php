@@ -10,6 +10,7 @@ use App\Http\Resources\CampaignResource;
 use App\Models\Campaign;
 use App\Services\Campaigns\CampaignService;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CampaignController extends Controller
 {
@@ -80,6 +81,42 @@ class CampaignController extends Controller
         return $this->progress($campaign);
     }
 
+    public function exportReport(Campaign $campaign): StreamedResponse
+    {
+        $customColumns = [];
+        foreach ($campaign->contacts()->select('custom_fields')->cursor() as $contact) {
+            foreach (array_keys($contact->custom_fields ?? []) as $column) {
+                $customColumns[$column] = true;
+            }
+        }
+        $customColumns = array_keys($customColumns);
+
+        return response()->streamDownload(function () use ($campaign, $customColumns): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, array_map($this->safeCsv(...), array_merge([
+                'campaign_id', 'campaign_name', 'outbound_number', 'name', 'phone_e164', 'context', 'status',
+                'attempts', 'duration_seconds', 'cost_paise', 'revenue_paise', 'last_attempt_at', 'last_error',
+            ], $customColumns)));
+
+            $campaign->contacts()->orderBy('id')->chunkById(500, function ($contacts) use ($output, $campaign, $customColumns): void {
+                foreach ($contacts as $contact) {
+                    $row = [
+                        $campaign->id, $campaign->name, $campaign->outbound_number, $contact->name,
+                        $contact->phone_e164, $contact->context, $contact->status, $contact->attempts,
+                        $contact->duration_seconds, $contact->cost_paise, $contact->revenue_paise,
+                        $contact->last_attempt_at?->toISOString(), $contact->last_error,
+                    ];
+                    foreach ($customColumns as $column) {
+                        $row[] = $contact->custom_fields[$column] ?? null;
+                    }
+                    fputcsv($output, array_map($this->safeCsv(...), $row));
+                }
+            });
+
+            fclose($output);
+        }, 'campaign-'.$campaign->id.'-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function start(Campaign $campaign, CampaignService $service): CampaignResource
     {
         return new CampaignResource($service->start($campaign)->loadCount($this->statusCounts()));
@@ -109,5 +146,15 @@ class CampaignController extends Controller
         }
 
         return $counts;
+    }
+
+    private function safeCsv(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = (string) $value;
+        return preg_match('/^[\s=+\-@]/u', $value) ? "'".$value : $value;
     }
 }

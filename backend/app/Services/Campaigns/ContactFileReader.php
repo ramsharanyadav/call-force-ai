@@ -8,7 +8,7 @@ use ZipArchive;
 
 class ContactFileReader
 {
-    /** @return list<array{name: ?string, phone: string}> */
+    /** @return list<array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>}> */
     public function read(UploadedFile $file): array
     {
         $rows = strtolower($file->getClientOriginalExtension()) === 'xlsx'
@@ -22,7 +22,7 @@ class ContactFileReader
         return $rows;
     }
 
-    /** @return list<array{name: ?string, phone: string}> */
+    /** @return list<array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>}> */
     private function readCsv(string $path): array
     {
         $handle = fopen($path, 'rb');
@@ -46,7 +46,7 @@ class ContactFileReader
         return $this->validatePhoneHeader($headers, $rows);
     }
 
-    /** @return list<array{name: ?string, phone: string}> */
+    /** @return list<array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>}> */
     private function readXlsx(string $path): array
     {
         if (! class_exists(ZipArchive::class)) {
@@ -109,18 +109,31 @@ class ContactFileReader
         return $this->validatePhoneHeader($headers, $rows);
     }
 
-    /** @param list<string> $headers @param list<string> $values @return array{name: ?string, phone: string} */
+    /** @param list<string> $headers @param list<string> $values @return array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>} */
     private function rowFromValues(array $headers, array $values): array
     {
         $width = max(count($headers), count($values));
         $record = array_combine(array_pad($headers, $width, ''), array_pad($values, $width, '')) ?: [];
         $phone = trim((string) ($record['phone_e164'] ?? $record['phone'] ?? $record['number'] ?? ''));
         $name = trim((string) ($record['name'] ?? ''));
+        $context = trim((string) ($record['context'] ?? ''));
+        $reserved = ['name', 'context', 'phone_e164', 'phone', 'number'];
+        $customFields = [];
+        foreach ($record as $key => $value) {
+            if ($key !== '' && ! in_array($key, $reserved, true) && trim((string) $value) !== '') {
+                $customFields[$key] = trim((string) $value);
+            }
+        }
 
-        return ['name' => $name === '' ? null : $name, 'phone' => $phone];
+        return [
+            'name' => $name === '' ? null : $name,
+            'phone' => $phone,
+            'context' => $context === '' ? null : $context,
+            'custom_fields' => $customFields,
+        ];
     }
 
-    /** @param list<string> $headers @param list<array{name: ?string, phone: string}> $rows @return list<array{name: ?string, phone: string}> */
+    /** @param list<string> $headers @param list<array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>}> $rows @return list<array{name: ?string, phone: string, context: ?string, custom_fields: array<string, string>}> */
     private function validatePhoneHeader(array $headers, array $rows): array
     {
         if (! array_intersect(['phone_e164', 'phone', 'number'], $headers)) {

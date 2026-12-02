@@ -17,6 +17,7 @@ class CampaignResource extends JsonResource
             'agent_id' => $this->agent_id,
             'agent' => $this->whenLoaded('agent', fn () => $this->agent ? ['id' => $this->agent->id, 'name' => $this->agent->name] : null),
             'name' => $this->name,
+            'outbound_number' => $this->outbound_number,
             'status' => $this->status,
             'contacts_count' => $this->contacts_count ?? null,
             'pending_count' => $this->pending_count ?? null,

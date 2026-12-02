@@ -34,6 +34,8 @@ class CompleteCampaignContactJob implements ShouldQueue
             }
             if ($campaign->status === 'stopped') {
                 $contact->forceFill(['status' => 'cancelled'])->save();
+                CallLedgerEntry::query()->where('call_reference', 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts)
+                    ->update(['status' => 'cancelled']);
                 return $campaign->id;
             }
 
@@ -44,6 +46,8 @@ class CompleteCampaignContactJob implements ShouldQueue
 
             if (! $wallet || $wallet->balance_paise < $revenue) {
                 $contact->forceFill(['status' => 'failed', 'last_error' => 'Insufficient wallet balance'])->save();
+                CallLedgerEntry::query()->where('call_reference', 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts)
+                    ->update(['status' => 'failed']);
                 $this->finishIfComplete($campaign);
                 return $campaign->id;
             }
@@ -61,18 +65,20 @@ class CompleteCampaignContactJob implements ShouldQueue
                 'description' => 'Call charge for '.$contact->phone_e164,
             ]);
 
-            CallLedgerEntry::query()->create([
-                'organization_id' => $campaign->organization_id,
-                'agent_id' => $campaign->agent_id,
-                'call_reference' => 'campaign-contact-'.$contact->id,
-                'direction' => 'outbound',
-                'status' => 'answered',
-                'started_at' => $contact->last_attempt_at,
-                'duration_seconds' => $contact->duration_seconds,
-                'cost_paise' => $cost,
-                'revenue_paise' => $revenue,
-                'currency' => $wallet->currency,
-            ]);
+            CallLedgerEntry::query()->updateOrCreate(
+                ['call_reference' => 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts],
+                [
+                    'organization_id' => $campaign->organization_id,
+                    'agent_id' => $campaign->agent_id,
+                    'direction' => 'outbound',
+                    'status' => 'answered',
+                    'started_at' => $contact->last_attempt_at,
+                    'duration_seconds' => $contact->duration_seconds,
+                    'cost_paise' => $cost,
+                    'revenue_paise' => $revenue,
+                    'currency' => $wallet->currency,
+                ],
+            );
 
             $contact->forceFill(['status' => 'ended', 'cost_paise' => $cost, 'revenue_paise' => $revenue, 'last_error' => null])->save();
             $this->finishIfComplete($campaign);

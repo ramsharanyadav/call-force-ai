@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Campaign;
 use App\Models\CampaignContact;
+use App\Models\CallLedgerEntry;
 use App\Models\Organization;
 use App\Services\Campaigns\FakeDialer;
 use Illuminate\Bus\Queueable;
@@ -51,7 +52,8 @@ class RunCampaignJob implements ShouldQueue
                 'last_error' => null,
             ])->save();
 
-            return ['state' => 'claimed', 'contact_id' => $contact->id];
+            return ['state' => 'claimed', 'contact_id' => $contact->id, 'attempts' => $contact->attempts,
+                'organization_id' => $campaign->organization_id, 'agent_id' => $campaign->agent_id];
         }, attempts: 3);
 
         if ($claim['state'] === 'at_capacity') {
@@ -64,23 +66,48 @@ class RunCampaignJob implements ShouldQueue
 
         $contact = CampaignContact::query()->findOrFail($claim['contact_id']);
         $outcome = $dialer->outcome();
-        if ($outcome === 'answered') {
-            $updated = CampaignContact::query()->whereKey($contact->id)->where('status', 'dialing')->update([
-                'status' => 'in_progress',
-                'duration_seconds' => $dialer->durationSeconds(),
-                'updated_at' => now(),
-            ]);
-            if ($updated) {
-                CompleteCampaignContactJob::dispatch($contact->id)->delay(now()->addSeconds(3));
-                self::dispatch($this->campaignId);
+        $duration = $outcome === 'answered' ? $dialer->durationSeconds() : 0;
+        $recorded = DB::transaction(function () use ($claim, $contact, $outcome, $duration): bool {
+            $locked = CampaignContact::query()->lockForUpdate()->find($contact->id);
+            if (! $locked || $locked->status !== 'dialing') {
+                return false;
             }
+
+            $nextStatus = $outcome === 'answered' ? 'in_progress' : $outcome;
+            $locked->forceFill(['status' => $nextStatus, 'duration_seconds' => $duration, 'updated_at' => now()])->save();
+            CallLedgerEntry::query()->firstOrCreate(
+                ['call_reference' => $this->callReference($contact->id, $claim['attempts'])],
+                [
+                    'organization_id' => $claim['organization_id'],
+                    'agent_id' => $claim['agent_id'],
+                    'direction' => 'outbound',
+                    'status' => $nextStatus,
+                    'started_at' => $locked->last_attempt_at,
+                    'duration_seconds' => $duration,
+                    'cost_paise' => 0,
+                    'revenue_paise' => 0,
+                    'currency' => 'INR',
+                ],
+            );
+
+            return true;
+        }, attempts: 3);
+
+        if (! $recorded) {
             return;
         }
 
-        CampaignContact::query()->whereKey($contact->id)->where('status', 'dialing')->update([
-            'status' => $outcome,
-            'updated_at' => now(),
-        ]);
+        if ($outcome === 'answered') {
+            CompleteCampaignContactJob::dispatch($contact->id)->delay(now()->addSeconds(3));
+            self::dispatch($this->campaignId);
+            return;
+        }
+
         self::dispatch($this->campaignId);
+    }
+
+    private function callReference(int $contactId, int $attempt): string
+    {
+        return 'campaign-contact-'.$contactId.'-attempt-'.$attempt;
     }
 }

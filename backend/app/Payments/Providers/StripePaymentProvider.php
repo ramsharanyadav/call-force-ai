@@ -3,6 +3,7 @@
 namespace App\Payments\Providers;
 
 use App\Models\PackagePurchase;
+use App\Models\PaymentGatewayConfig;
 use App\Payments\Contracts\PaymentProvider;
 use App\Payments\PaymentWebhook;
 use Illuminate\Support\Facades\Http;
@@ -16,22 +17,32 @@ final class StripePaymentProvider implements PaymentProvider
         return 'stripe';
     }
 
+    public function minimumChargePaise(): int
+    {
+        return 50;
+    }
+
     public function publicConfiguration(): array
     {
-        $key = (string) config('services.stripe.key');
+        $credentials = $this->credentials();
+        $key = (string) $credentials['publishable_key'];
 
         return [
             'provider' => $this->name(),
-            'configured' => (bool) $key && (bool) config('services.stripe.secret') && (bool) config('services.stripe.webhook_secret'),
+            'configured' => (bool) $key && (bool) $credentials['secret_key'] && (bool) $credentials['webhook_secret'],
             'publishable_key_masked' => $key === '' ? null : '••••'.substr($key, -4),
+            'minimum_charge_paise' => $this->minimumChargePaise(),
         ];
     }
 
     public function createCheckout(PackagePurchase $purchase, string $successUrl, string $cancelUrl): array
     {
-        $secret = config('services.stripe.secret');
+        $secret = $this->credentials()['secret_key'];
         if (! $secret) {
             throw new RuntimeException('Stripe secret key is not configured.');
+        }
+        if ($purchase->amount_paise < $this->minimumChargePaise()) {
+            throw new RuntimeException('Stripe requires a minimum INR checkout amount of 50 paise (₹0.50).');
         }
 
         $response = Http::asForm()->withBasicAuth($secret, '')->timeout(15)
@@ -60,7 +71,7 @@ final class StripePaymentProvider implements PaymentProvider
 
     public function parseWebhook(string $payload, array $headers): PaymentWebhook
     {
-        $secret = config('services.stripe.webhook_secret');
+        $secret = $this->credentials()['webhook_secret'];
         $headers = array_change_key_case($headers);
         $signature = $headers['stripe-signature'][0] ?? null;
         if (! $secret || ! $signature) {
@@ -101,5 +112,17 @@ final class StripePaymentProvider implements PaymentProvider
             paymentStatus: is_string($object['payment_status'] ?? null) ? $object['payment_status'] : null,
             amountPaise: is_numeric($object['amount_total'] ?? null) ? (int) $object['amount_total'] : null,
         );
+    }
+
+    /** @return array{publishable_key: ?string, secret_key: ?string, webhook_secret: ?string} */
+    private function credentials(): array
+    {
+        $stored = PaymentGatewayConfig::query()->where('provider', $this->name())->first();
+
+        return [
+            'publishable_key' => $stored?->publishable_key ?: config('services.stripe.key'),
+            'secret_key' => $stored?->secret_key ?: config('services.stripe.secret'),
+            'webhook_secret' => $stored?->webhook_secret ?: config('services.stripe.webhook_secret'),
+        ];
     }
 }

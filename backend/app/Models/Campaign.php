@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Campaign extends Model
 {
-    protected $fillable = ['organization_id', 'agent_id', 'name', 'status', 'started_at', 'finished_at'];
+    protected $fillable = ['organization_id', 'agent_id', 'name', 'outbound_number', 'status', 'started_at', 'finished_at'];
 
     protected function casts(): array
     {

@@ -9,6 +9,9 @@ interface PaymentProvider
 {
     public function name(): string;
 
+    /** Minimum amount accepted by this provider, in the application's minor unit. */
+    public function minimumChargePaise(): int;
+
     /** Return only safe, masked values suitable for an admin UI. */
     public function publicConfiguration(): array;
 
