@@ -12,4 +12,5 @@ class Organization extends Model
  protected function casts():array {return ['sms_enabled'=>'boolean','call_transfer_enabled'=>'boolean','caller_memory_enabled'=>'boolean'];}
  public function wallet():HasOne {return $this->hasOne(Wallet::class);}
  public function agents():HasMany {return $this->hasMany(Agent::class);}
+ public function calls():HasMany {return $this->hasMany(CallLedgerEntry::class);}
 }

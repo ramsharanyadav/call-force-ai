@@ -15,7 +15,7 @@ const blankFilters: Filters = { search: '', status: '', created_from: '', create
 const blankForm: FormData = { name: '', contact_email: '', contact_phone: '', status: 'active', sms_enabled: false, call_transfer_enabled: false, caller_memory_enabled: false }
 const api = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
 
-export default function OrganizationsPage({ token, permissions, onSignOut, onAgents }: { token: string; permissions: string[]; onSignOut: () => void; onAgents: () => void }) {
+export default function OrganizationsPage({ token, permissions, onSignOut, onAgents, onPackages, onFinance, onDashboard, onCampaigns }: { token: string; permissions: string[]; onSignOut: () => void; onAgents: () => void; onPackages: () => void; onFinance: () => void; onDashboard: () => void; onCampaigns: () => void }) {
   const [rows, setRows] = useState<Org[]>([])
   const [filters, setFilters] = useState(blankFilters)
   const [draft, setDraft] = useState(blankFilters)
@@ -116,7 +116,7 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
   const rupees = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100)
 
   return <main className="org-shell">
-    <header className="org-top"><strong>CALL FORCE <i>AI</i></strong><div><button onClick={onAgents}>Agents</button><span>Organizations</span><button onClick={onSignOut}>Sign out</button></div></header>
+    <header className="org-top"><strong>CALL FORCE <i>AI</i></strong><div>{permissions.includes('dashboard.view')&&<button onClick={onDashboard}>Dashboard</button>}{permissions.includes('campaigns.manage')&&<button onClick={onCampaigns}>Campaigns</button>}<button onClick={onAgents}>Agents</button>{permissions.includes('packages.manage')&&<button onClick={onPackages}>Packages & payments</button>}{permissions.includes('finance.view')&&<button onClick={onFinance}>Finance</button>}<span>Organizations</span><button onClick={onSignOut}>Sign out</button></div></header>
     <section className="org-content">
       <div className="org-heading"><div><small>PLATFORM MANAGEMENT</small><h1>Organizations</h1><p>Manage accounts, platform features, and wallet activity.</p></div>
         <div className="org-tools">{canExport && <button className="secondary" onClick={exportCsv}>Export CSV</button>}{canManage && <button className="primary" onClick={() => edit()}>Add organization</button>}</div>

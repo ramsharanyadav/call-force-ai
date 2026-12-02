@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Payments\Contracts;
+
+use App\Models\PackagePurchase;
+use App\Payments\PaymentWebhook;
+
+interface PaymentProvider
+{
+    public function name(): string;
+
+    /** Return only safe, masked values suitable for an admin UI. */
+    public function publicConfiguration(): array;
+
+    /** @return array{id: string, url: string} */
+    public function createCheckout(PackagePurchase $purchase, string $successUrl, string $cancelUrl): array;
+
+    public function parseWebhook(string $payload, array $headers): PaymentWebhook;
+}

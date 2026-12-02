@@ -8,7 +8,7 @@ type Form={organization_id:string;name:string;status:'active'|'inactive';directi
 const blankDraft:Draft={search:'',organization_id:'',status:'',direction:'',channel:''}
 const blankForm:Form={organization_id:'',name:'',status:'active',direction:'inbound',channel:'web',voice:'',languages:'',call_transfer_enabled:false,call_transfer_target:''}
 const api=import.meta.env.VITE_API_URL??'http://localhost:8000/api'
-export default function AgentsPage({token,permissions,onOrganizations,onSignOut}:{token:string;permissions:string[];onOrganizations:()=>void;onSignOut:()=>void}){
+export default function AgentsPage({token,permissions,onOrganizations,onPackages,onFinance,onDashboard,onCampaigns,onSignOut}:{token:string;permissions:string[];onOrganizations:()=>void;onPackages:()=>void;onFinance:()=>void;onDashboard:()=>void;onCampaigns:()=>void;onSignOut:()=>void}){
  const [rows,setRows]=useState<Agent[]>([]),[orgs,setOrgs]=useState<Org[]>([]),[draft,setDraft]=useState(blankDraft),[filters,setFilters]=useState(blankDraft)
  const [page,setPage]=useState(1),[lastPage,setLastPage]=useState(1),[editing,setEditing]=useState<Agent|null|false>(false),[form,setForm]=useState(blankForm),[notice,setNotice]=useState(''),[error,setError]=useState('')
  const canManage=permissions.includes('agents.manage')
@@ -30,7 +30,7 @@ export default function AgentsPage({token,permissions,onOrganizations,onSignOut}
   setEditing(false);setNotice(editing?'Agent updated.':'Agent created.');await load(page)
  }catch(e){setError(e instanceof Error?e.message:'Could not save agent')}}
  async function remove(agent:Agent){if(!confirm('Delete '+agent.name+'?'))return;try{await call('/agents/'+agent.id,{method:'DELETE'});setNotice('Agent deleted.');await load(page)}catch(e){setError(e instanceof Error?e.message:'Could not delete agent')}}
- return <main className="agents-shell"><header className="agents-top"><strong>CALL FORCE <i>AI</i></strong><div><button onClick={onOrganizations}>Organizations</button><span>Agents</span><button onClick={onSignOut}>Sign out</button></div></header>
+ return <main className="agents-shell"><header className="agents-top"><strong>CALL FORCE <i>AI</i></strong><div>{permissions.includes('dashboard.view')&&<button onClick={onDashboard}>Dashboard</button>}{permissions.includes('campaigns.manage')&&<button onClick={onCampaigns}>Campaigns</button>}<button onClick={onOrganizations}>Organizations</button>{permissions.includes('packages.manage')&&<button onClick={onPackages}>Packages & payments</button>}{permissions.includes('finance.view')&&<button onClick={onFinance}>Finance</button>}<span>Agents</span><button onClick={onSignOut}>Sign out</button></div></header>
  <section className="agents-content"><div className="agents-heading"><div><small>PLATFORM MANAGEMENT</small><h1>Agents</h1><p>Configure voice, channels, languages, and call transfer.</p></div>{canManage&&<button className="agents-primary" onClick={()=>edit()}>Add agent</button>}</div>
  {notice&&<p className="agents-notice">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></p>}{error&&<p className="agents-error" role="alert">{error}</p>}
  <form className="agents-filters" onSubmit={e=>{e.preventDefault();setFilters(draft);void load(1,draft)}}><input placeholder="Search agent" value={draft.search} onChange={e=>setDraft({...draft,search:e.target.value})}/>

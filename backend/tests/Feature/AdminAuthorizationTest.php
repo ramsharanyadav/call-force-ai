@@ -2,11 +2,11 @@
 namespace Tests\Feature;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 class AdminAuthorizationTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
     protected function setUp():void { parent::setUp(); $this->seed(RolePermissionSeeder::class); }
     public function test_super_admin_can_view_admin_users():void
     {

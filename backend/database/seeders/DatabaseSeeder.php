@@ -13,5 +13,6 @@ class DatabaseSeeder extends Seeder
             'name'=>'Call Force AI Admin','password'=>env('SUPER_ADMIN_PASSWORD','ChangeMe-123456'),'is_active'=>true,
         ]);
         $admin->syncRoles('Super Admin');
+        $this->call(DemoDataSeeder::class);
     }
 }

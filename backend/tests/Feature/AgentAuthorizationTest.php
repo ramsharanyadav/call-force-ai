@@ -3,11 +3,11 @@ namespace Tests\Feature;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 class AgentAuthorizationTest extends TestCase
 {
- use RefreshDatabase;
+ use DatabaseTransactions;
  protected function setUp():void {parent::setUp();$this->seed(RolePermissionSeeder::class);}
  public function test_support_can_create_agents_but_finance_cannot():void
  {
