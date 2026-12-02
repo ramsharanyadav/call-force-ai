@@ -10,6 +10,7 @@ class PackagePurchaseController extends Controller
  {
   $filters=$request->validated();
   $rows=PackagePurchase::query()->with(['organization:id,name','package:id,name'])
+   ->when($filters['purchase_id']??null,fn($q,int $id)=>$q->whereKey($id))
    ->when($filters['organization_id']??null,fn($q,int $id)=>$q->where('organization_id',$id))
    ->when($filters['status']??null,fn($q,string $status)=>$q->where('status',$status))
    ->when($filters['created_from']??null,fn($q,string $date)=>$q->whereDate('created_at','>=',$date))

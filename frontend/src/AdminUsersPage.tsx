@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './AdminUsersPage.css'
+import AppHeader from './AppHeader'
 
 type StaffUser = { id: number; name: string; email: string; roles: string[]; permissions: string[]; direct_permissions: string[]; is_active: boolean }
 type Options = { roles: string[]; permissions: string[]; role_permissions: Record<string, string[]> }
@@ -80,7 +81,7 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
   const canManage = permissions.includes('admins.manage')
 
   return <main className="staff-shell">
-    <header className="staff-top"><strong>CALL FORCE <i>AI</i></strong><nav>{permissions.includes('dashboard.view') && <button onClick={onDashboard}>Dashboard</button>}{permissions.includes('campaigns.manage') && <button onClick={onCampaigns}>Campaigns</button>}<button onClick={onOrganizations}>Organizations</button><button onClick={onAgents}>Agents</button>{permissions.includes('packages.manage') && <button onClick={onPackages}>Packages</button>}{permissions.includes('finance.view') && <button onClick={onFinance}>Finance</button>}<span>Staff users</span><button onClick={onSignOut}>Sign out</button></nav></header>
+    <AppHeader current="Staff users" permissions={permissions} onDashboard={onDashboard} onCampaigns={onCampaigns} onOrganizations={onOrganizations} onAgents={onAgents} onPackages={onPackages} onFinance={onFinance} onAdmins={() => { }} onSignOut={onSignOut} />
     <section className="staff-content">
       <div className="staff-heading"><div><small>ACCESS CONTROL</small><h1>Staff users</h1><p>Create Finance and Support accounts, then grant optional extra permissions.</p></div>{canManage && <button className="staff-primary" onClick={beginCreate}>Add staff user</button>}</div>
       {notice && <div className="staff-notice">{notice}</div>}{error && <div className="staff-error">{error}</div>}
@@ -90,9 +91,9 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
         <div className="staff-fields">
           <label>Name<input required maxLength={255} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
           <label>Email<input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
-          <label>Role<select required={!editing} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option value="">{editing ? 'Keep existing role' : 'Choose a role'}</option>{options.roles.map(role => <option key={role} value={role}>{role}</option>)}</select>{editing?.roles.includes('Super Admin') && <small className="staff-hint">This existing Super Admin role is retained unless you select Finance or Support.</small>}</label>
           <label>{editing ? 'New password (optional)' : 'Password'}<input required={!editing} type="password" minLength={12} autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></label>
           <label>{editing ? 'Confirm new password' : 'Confirm password'}<input required={!editing || Boolean(form.password)} type="password" minLength={12} autoComplete="new-password" value={form.password_confirmation} onChange={e => setForm({ ...form, password_confirmation: e.target.value })} /></label>
+          <label>Role<select required={!editing} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option value="">{editing ? 'Keep existing role' : 'Choose a role'}</option>{options.roles.map(role => <option key={role} value={role}>{role}</option>)}</select>{editing?.roles.includes('Super Admin') && <small className="staff-hint">This existing Super Admin role is retained unless you select Finance or Support.</small>}</label>
           <label className="staff-active"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} /> Account active</label>
         </div>
         <fieldset className="staff-permissions"><legend>Permissions</legend><p>Role permissions are included automatically. Select any extra permissions to grant directly.</p><div className="staff-permission-grid">{options.permissions.map(permission => { const fromRole = inherited.has(permission); const checked = fromRole || form.permissions.includes(permission); return <label key={permission} className={fromRole ? 'inherited' : ''}><input type="checkbox" checked={checked} disabled={fromRole} onChange={e => setForm({ ...form, permissions: e.target.checked ? [...new Set([...form.permissions, permission])] : form.permissions.filter(item => item !== permission) })} /><span>{permission}</span>{fromRole && <small>from role</small>}</label> })}</div></fieldset>

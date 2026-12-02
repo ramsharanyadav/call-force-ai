@@ -29,9 +29,38 @@ final class StripePaymentProvider implements PaymentProvider
 
         return [
             'provider' => $this->name(),
-            'configured' => (bool) $key && (bool) $credentials['secret_key'] && (bool) $credentials['webhook_secret'],
+            'configured' => (bool) $credentials['secret_key'],
+            'webhook_configured' => (bool) $credentials['webhook_secret'],
             'publishable_key_masked' => $key === '' ? null : '••••'.substr($key, -4),
             'minimum_charge_paise' => $this->minimumChargePaise(),
+        ];
+    }
+
+    public function retrieveCheckout(PackagePurchase $purchase): array
+    {
+        $secret = $this->credentials()['secret_key'];
+        if (! $secret || ! $purchase->gateway_reference) {
+            throw new RuntimeException('Stripe checkout session cannot be verified.');
+        }
+
+        $response = Http::withBasicAuth($secret, '')->timeout(15)
+            ->get('https://api.stripe.com/v1/checkout/sessions/'.urlencode($purchase->gateway_reference));
+        $response->throw();
+        $data = $response->json();
+
+        if (! is_array($data) || ! is_string($data['id'] ?? null)) {
+            throw new RuntimeException('Stripe returned an invalid checkout session.');
+        }
+
+        return [
+            'id' => $data['id'],
+            'status' => (string) ($data['status'] ?? ''),
+            'payment_status' => (string) ($data['payment_status'] ?? ''),
+            'amount_total' => (int) ($data['amount_total'] ?? 0),
+            'currency' => strtoupper((string) ($data['currency'] ?? '')),
+            'client_reference_id' => is_string($data['client_reference_id'] ?? null) ? $data['client_reference_id'] : null,
+            'purchase_id' => is_string($data['metadata']['purchase_id'] ?? null) ? $data['metadata']['purchase_id'] : null,
+            'organization_id' => is_string($data['metadata']['organization_id'] ?? null) ? $data['metadata']['organization_id'] : null,
         ];
     }
 

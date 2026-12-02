@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './DashboardPage.css'
+import AppHeader from './AppHeader'
 
 type Month = { month: string; label: string; revenue_paise: number; cost_paise: number; profit_paise: number }
 type Dashboard = { active_organizations: number; inactive_organizations: number; active_agents: number; calls_this_month: number; revenue_this_month_paise: number; cost_this_month_paise: number; profit_this_month_paise: number; monthly_trend: Month[] }
@@ -28,7 +29,7 @@ export default function DashboardPage({ token, permissions, onOrganizations, onA
   const barWidth = 17
   const groupWidth = 78
 
-  return <main className="dashboard-shell"><header className="dashboard-top"><strong>CALL FORCE <i>AI</i></strong><div><span>Dashboard</span>{permissions.includes('campaigns.manage')&&<button onClick={onCampaigns}>Campaigns</button>}<button onClick={onOrganizations}>Organizations</button><button onClick={onAgents}>Agents</button><button onClick={onPackages}>Packages & payments</button>{permissions.includes('finance.view')&&<button onClick={onFinance}>Finance</button>}{permissions.includes('admins.manage')&&<button onClick={onAdmins}>Staff users</button>}<button onClick={onSignOut}>Sign out</button></div></header>
+  return <main className="dashboard-shell"><AppHeader current="Dashboard" permissions={permissions} onCampaigns={onCampaigns} onOrganizations={onOrganizations} onAgents={onAgents} onPackages={onPackages} onFinance={onFinance} onAdmins={onAdmins} onSignOut={onSignOut}/>
     <section className="dashboard-content"><div className="dashboard-heading"><div><small>PLATFORM OVERVIEW</small><h1>Dashboard</h1><p>Current platform activity and financial performance.</p></div><span>{new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date())}</span></div>
       {error&&<p className="dashboard-error" role="alert">{error}</p>}
       <div className="dashboard-cards"><article><small>Active organizations</small><b>{data?.active_organizations??'—'}</b></article><article><small>Inactive organizations</small><b>{data?.inactive_organizations??'—'}</b></article><article><small>Active agents</small><b>{data?.active_agents??'—'}</b></article><article><small>Calls this month</small><b>{data?.calls_this_month??'—'}</b></article><article><small>Revenue this month</small><b>{data?money(data.revenue_this_month_paise):'—'}</b></article><article><small>Cost this month</small><b>{data?money(data.cost_this_month_paise):'—'}</b></article><article><small>Profit / loss this month</small><b className={(data?.profit_this_month_paise??0)>=0?'dashboard-positive':'dashboard-negative'}>{data?money(data.profit_this_month_paise):'—'}</b></article></div>

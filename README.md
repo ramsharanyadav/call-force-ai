@@ -71,6 +71,7 @@ Configure custom emails/passwords with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWOR
 - Organization and agent management; packages, purchase history, Stripe Checkout, and idempotent wallet credits.
 - Agent phone numbers are optional and validated in E.164 format.
 - Stripe test credentials can be configured in the Super Admin payment settings; database values are encrypted at rest and the UI returns only a masked publishable-key suffix.
+- Stripe INR Checkout requires a package price of at least 50 paise (₹0.50). Successful Checkout creation redirects directly to Stripe-hosted Checkout.
 - Finance call ledger, exports, organization summaries, and dashboard metrics.
 - CSV/XLSX campaign import with E.164 outbound numbers and preserved contact context/custom columns, database queue dispatch, fake dialer outcomes, controls, progress, and CSV reports.
 - Demo data: 50 organizations, 200 agents, 20,000 wallet-credit transactions, and sample campaigns. The seeder skips demo records in production.

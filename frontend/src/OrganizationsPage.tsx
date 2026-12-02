@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './OrganizationsPage.css'
+import AppHeader from './AppHeader'
 
 type Transaction = { id: number; type: string; amount_paise: number; balance_after_paise: number; description: string | null; created_at: string }
 type Agent = { id: number; name: string; status: string }
@@ -116,7 +117,7 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
   const rupees = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100)
 
   return <main className="org-shell">
-    <header className="org-top"><strong>CALL FORCE <i>AI</i></strong><div>{permissions.includes('dashboard.view')&&<button onClick={onDashboard}>Dashboard</button>}{permissions.includes('campaigns.manage')&&<button onClick={onCampaigns}>Campaigns</button>}<button onClick={onAgents}>Agents</button>{permissions.includes('packages.manage')&&<button onClick={onPackages}>Packages & payments</button>}{permissions.includes('finance.view')&&<button onClick={onFinance}>Finance</button>}{permissions.includes('admins.manage')&&<button onClick={onAdmins}>Staff users</button>}<span>Organizations</span><button onClick={onSignOut}>Sign out</button></div></header>
+    <AppHeader current="Organizations" permissions={permissions} onDashboard={onDashboard} onCampaigns={onCampaigns} onOrganizations={()=>{}} onAgents={onAgents} onPackages={onPackages} onFinance={onFinance} onAdmins={onAdmins} onSignOut={onSignOut}/>
     <section className="org-content">
       <div className="org-heading"><div><small>PLATFORM MANAGEMENT</small><h1>Organizations</h1><p>Manage accounts, platform features, and wallet activity.</p></div>
         <div className="org-tools">{canExport && <button className="secondary" onClick={exportCsv}>Export CSV</button>}{canManage && <button className="primary" onClick={() => edit()}>Add organization</button>}</div>

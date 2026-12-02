@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackagePurchase;
+use App\Models\PaymentGatewayConfig;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -15,7 +16,10 @@ class PaymentWebhookIdempotencyTest extends TestCase
 
     public function test_replaying_a_stripe_event_credits_the_wallet_once(): void
     {
-        config(['services.stripe.webhook_secret' => 'whsec_test']);
+        PaymentGatewayConfig::query()->updateOrCreate(
+            ['provider' => 'stripe'],
+            ['webhook_secret' => 'whsec_test'],
+        );
         $organization = Organization::query()->create(['name' => 'Webhook Org', 'status' => 'active']);
         $package = Package::query()->create([
             'name' => 'Test credits', 'price_paise' => 5000, 'credit_paise' => 6500, 'is_active' => true,

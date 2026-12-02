@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function():void {
  Route::delete('/agents/{agent}',[AgentController::class,'destroy'])->middleware('permission:agents.manage');
  Route::get('/package-purchases',[PackagePurchaseController::class,'index'])->middleware('permission:packages.manage');
  Route::post('/payments/checkout',[PaymentController::class,'checkout'])->middleware('permission:payments.manage');
+ Route::get('/payments/checkout-status',[PaymentController::class,'checkoutStatus'])->middleware('permission:packages.manage');
  Route::get('/payments/gateway',[PaymentController::class,'gateway'])->middleware('permission:payments.manage');
  Route::put('/payments/gateway',[PaymentController::class,'updateGateway'])->middleware('permission:payments.configure');
  Route::get('/finance/calls',[FinanceController::class,'calls'])->middleware('permission:finance.view');

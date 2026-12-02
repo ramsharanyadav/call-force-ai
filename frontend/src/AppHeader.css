@@ -1,0 +1,11 @@
+.app-topbar{height:70px;box-sizing:border-box;padding:0 5vw;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#10241f;color:#f7fbf8;letter-spacing:.04em;white-space:nowrap}
+.app-brand{flex:none;letter-spacing:.1em}
+.app-brand i{color:#84e0b5;font-style:normal}
+.app-nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(4px,.7vw,10px);min-width:0;max-width:calc(100vw - 245px);overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
+.app-nav::-webkit-scrollbar{display:none}
+.app-nav button,.app-nav-current{box-sizing:border-box;display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:38px;padding:8px clamp(8px,.85vw,13px);border:1px solid #cbd8d1;border-radius:7px;background:#fff;color:#18352a;font-family:inherit;font-size:12px;font-weight:600;line-height:1.1;letter-spacing:0;white-space:nowrap}
+.app-nav button{cursor:pointer}
+.app-nav button:hover{background:#e8f4ed}
+.app-nav-current{border-color:#56836d;background:#1c3c30;color:#b6e3c8}
+.app-nav .app-signout{margin-left:4px}
+@media(max-width:760px){.app-topbar{padding:0 12px;gap:12px}.app-nav{max-width:calc(100vw - 150px);gap:5px}.app-nav button,.app-nav-current{min-height:34px;padding:7px 8px;font-size:11px}}

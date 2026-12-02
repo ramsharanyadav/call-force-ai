@@ -61,6 +61,39 @@ final class PaymentService
         return ['purchase' => $purchase->refresh(), 'checkout_url' => $session['url']];
     }
 
+    public function refreshCheckoutStatus(int $purchaseId): PackagePurchase
+    {
+        $purchase = PackagePurchase::query()->findOrFail($purchaseId);
+        if ($purchase->status === 'paid') {
+            return $purchase;
+        }
+
+        $session = $this->provider->retrieveCheckout($purchase);
+        if ($session['id'] !== $purchase->gateway_reference
+            || $session['amount_total'] !== $purchase->amount_paise
+            || $session['currency'] !== $purchase->currency
+            || ($session['client_reference_id'] !== (string) $purchase->id
+                && $session['purchase_id'] !== (string) $purchase->id)
+            || ($session['organization_id'] !== null && $session['organization_id'] !== (string) $purchase->organization_id)) {
+            throw new RuntimeException('Stripe checkout details do not match this purchase.');
+        }
+
+        return DB::transaction(function () use ($purchase, $session): PackagePurchase {
+            $locked = PackagePurchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            if ($locked->status === 'paid') {
+                return $locked;
+            }
+
+            if ($session['status'] === 'expired') {
+                $locked->forceFill(['status' => 'cancelled'])->save();
+            } elseif ($session['status'] === 'complete' && $session['payment_status'] === 'paid') {
+                $this->creditPurchase($locked);
+            }
+
+            return $locked->refresh();
+        }, attempts: 3);
+    }
+
     public function processWebhook(PaymentWebhook $event): bool
     {
         return DB::transaction(function () use ($event): bool {
@@ -95,37 +128,42 @@ final class PaymentService
                 throw new RuntimeException('The payment reference does not match the purchase.');
             }
 
-            if ($purchase->status === 'paid') {
-                return true;
-            }
-
-            $wallet = Wallet::query()->where('organization_id', $purchase->organization_id)->lockForUpdate()->first();
-            if (! $wallet) {
-                $wallet = Wallet::query()->create([
-                    'organization_id' => $purchase->organization_id,
-                    'balance_paise' => 0,
-                    'currency' => $purchase->currency,
-                ]);
-                $wallet = Wallet::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
-            }
-
-            $wallet->balance_paise += $purchase->credit_paise;
-            $wallet->save();
-
-            WalletTransaction::query()->create([
-                'wallet_id' => $wallet->id,
-                'type' => 'credit',
-                'amount_paise' => $purchase->credit_paise,
-                'balance_after_paise' => $wallet->balance_paise,
-                'reference_type' => PackagePurchase::class,
-                'reference_id' => $purchase->id,
-                'idempotency_key' => 'purchase:'.$purchase->id,
-                'description' => 'Wallet credit for '.$purchase->package_name,
-            ]);
-
-            $purchase->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
+            $this->creditPurchase($purchase);
 
             return true;
         }, attempts: 3);
+    }
+
+    private function creditPurchase(PackagePurchase $purchase): void
+    {
+        if ($purchase->status === 'paid') {
+            return;
+        }
+
+        $wallet = Wallet::query()->where('organization_id', $purchase->organization_id)->lockForUpdate()->first();
+        if (! $wallet) {
+            $wallet = Wallet::query()->create([
+                'organization_id' => $purchase->organization_id,
+                'balance_paise' => 0,
+                'currency' => $purchase->currency,
+            ]);
+            $wallet = Wallet::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
+        }
+
+        $wallet->balance_paise += $purchase->credit_paise;
+        $wallet->save();
+
+        WalletTransaction::query()->create([
+            'wallet_id' => $wallet->id,
+            'type' => 'credit',
+            'amount_paise' => $purchase->credit_paise,
+            'balance_after_paise' => $wallet->balance_paise,
+            'reference_type' => PackagePurchase::class,
+            'reference_id' => $purchase->id,
+            'idempotency_key' => 'purchase:'.$purchase->id,
+            'description' => 'Wallet credit for '.$purchase->package_name,
+        ]);
+
+        $purchase->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     }
 }

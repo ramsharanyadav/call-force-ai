@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './AgentsPage.css'
+import AppHeader from './AppHeader'
 type Agent={id:number;organization_id:number;organization?:{id:number;name:string};name:string;phone_number:string|null;status:'active'|'inactive';direction:'inbound'|'outbound';channel:'sip'|'web';voice:string|null;languages:string[];call_transfer_enabled:boolean;call_transfer_target:string|null}
 type Org={id:number;name:string}
 type Draft={search:string;organization_id:string;status:string;direction:string;channel:string}
@@ -30,7 +31,7 @@ export default function AgentsPage({token,permissions,onOrganizations,onPackages
   setEditing(false);setNotice(editing?'Agent updated.':'Agent created.');await load(page)
  }catch(e){setError(e instanceof Error?e.message:'Could not save agent')}}
  async function remove(agent:Agent){if(!confirm('Delete '+agent.name+'?'))return;try{await call('/agents/'+agent.id,{method:'DELETE'});setNotice('Agent deleted.');await load(page)}catch(e){setError(e instanceof Error?e.message:'Could not delete agent')}}
- return <main className="agents-shell"><header className="agents-top"><strong>CALL FORCE <i>AI</i></strong><div>{permissions.includes('dashboard.view')&&<button onClick={onDashboard}>Dashboard</button>}{permissions.includes('campaigns.manage')&&<button onClick={onCampaigns}>Campaigns</button>}<button onClick={onOrganizations}>Organizations</button>{permissions.includes('packages.manage')&&<button onClick={onPackages}>Packages & payments</button>}{permissions.includes('finance.view')&&<button onClick={onFinance}>Finance</button>}{permissions.includes('admins.manage')&&<button onClick={onAdmins}>Staff users</button>}<span>Agents</span><button onClick={onSignOut}>Sign out</button></div></header>
+ return <main className="agents-shell"><AppHeader current="Agents" permissions={permissions} onDashboard={onDashboard} onCampaigns={onCampaigns} onOrganizations={onOrganizations} onAgents={()=>{}} onPackages={onPackages} onFinance={onFinance} onAdmins={onAdmins} onSignOut={onSignOut}/>
  <section className="agents-content"><div className="agents-heading"><div><small>PLATFORM MANAGEMENT</small><h1>Agents</h1><p>Configure voice, channels, languages, and call transfer.</p></div>{canManage&&<button className="agents-primary" onClick={()=>edit()}>Add agent</button>}</div>
  {notice&&<p className="agents-notice">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></p>}{error&&<p className="agents-error" role="alert">{error}</p>}
  <form className="agents-filters" onSubmit={e=>{e.preventDefault();setFilters(draft);void load(1,draft)}}><input placeholder="Search agent" value={draft.search} onChange={e=>setDraft({...draft,search:e.target.value})}/>

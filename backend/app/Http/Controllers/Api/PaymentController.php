@@ -27,7 +27,7 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Stripe requires a minimum INR package price of 50 paise (₹0.50). Edit the package price and retry.'], 422);
         }
         if (! $provider->publicConfiguration()['configured']) {
-            return response()->json(['message' => 'Stripe is not ready. Configure the publishable key, secret key, and webhook signing secret before checkout.'], 422);
+            return response()->json(['message' => 'Stripe is not ready. Configure the Stripe secret key before checkout.'], 422);
         }
 
         try {
@@ -41,6 +41,22 @@ class PaymentController extends Controller
             'data' => PackagePurchaseResource::make($result['purchase']),
             'checkout_url' => $result['checkout_url'],
         ], 201);
+    }
+
+    public function checkoutStatus(Request $request, PaymentService $payments): JsonResponse
+    {
+        $data = $request->validate([
+            'purchase_id' => ['required', 'integer', 'exists:package_purchases,id'],
+        ]);
+
+        try {
+            $purchase = $payments->refreshCheckoutStatus((int) $data['purchase_id']);
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json(['message' => 'Stripe could not confirm this checkout yet. Refresh purchase history and try again.'], 502);
+        }
+
+        return response()->json(['data' => PackagePurchaseResource::make($purchase)]);
     }
 
     public function webhook(Request $request, PaymentProvider $provider, PaymentService $payments): JsonResponse
