@@ -4,6 +4,7 @@ import './AdminUsersPage.css'
 import AppHeader from './AppHeader'
 
 type StaffUser = { id: number; name: string; email: string; roles: string[]; permissions: string[]; direct_permissions: string[]; is_active: boolean }
+type AuditEntry = { id: number; actor: { name: string; email: string } | null; action: string; method: string; route: string; subject_type: string | null; subject_id: number | null; status_code: number; ip_address: string | null; changed_fields: string[]; created_at: string | null }
 type Options = { roles: string[]; permissions: string[]; role_permissions: Record<string, string[]> }
 type Form = { name: string; email: string; password: string; password_confirmation: string; role: string; permissions: string[]; is_active: boolean }
 const api = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
@@ -20,6 +21,10 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<'users' | 'audit'>('users')
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([])
+  const [auditPage, setAuditPage] = useState(1)
+  const [auditLastPage, setAuditLastPage] = useState(1)
 
   async function request(path: string, init: RequestInit = {}) {
     const response = await fetch(api + path, {
@@ -40,6 +45,16 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
       setLastPage(list.meta.last_page)
       setOptions(available.data)
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load staff users') }
+  }
+
+  async function loadAudit(page = 1) {
+    setError('')
+    try {
+      const result = await request('/audit-logs?page=' + page)
+      setAuditEntries(result.data)
+      setAuditPage(result.meta.current_page)
+      setAuditLastPage(result.meta.last_page)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load audit log') }
   }
 
   useEffect(() => { void load(1) }, [])
@@ -79,14 +94,15 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
 
   const inherited = new Set(options.role_permissions[form.role] ?? [])
   const canManage = permissions.includes('admins.manage')
+  const canViewAudit = permissions.includes('audit.view')
 
   return <main className="staff-shell">
     <AppHeader current="Staff users" permissions={permissions} onDashboard={onDashboard} onCampaigns={onCampaigns} onOrganizations={onOrganizations} onAgents={onAgents} onPackages={onPackages} onFinance={onFinance} onAdmins={() => { }} onSignOut={onSignOut} />
     <section className="staff-content">
-      <div className="staff-heading"><div><small>ACCESS CONTROL</small><h1>Staff users</h1><p>Create Finance and Support accounts, then grant optional extra permissions.</p></div>{canManage && <button className="staff-primary" onClick={beginCreate}>Add staff user</button>}</div>
+      <div className="staff-heading"><div><small>{view === 'audit' ? 'SECURITY' : 'ACCESS CONTROL'}</small><h1>{view === 'audit' ? 'Audit log' : 'Staff users'}</h1><p>{view === 'audit' ? 'Recent staff changes and administrative actions.' : 'Create Finance and Support accounts, then grant optional extra permissions.'}</p></div><div className="staff-heading-actions">{view === 'audit' ? <button onClick={() => setView('users')}>Back to staff users</button> : canViewAudit && <button onClick={() => { setView('audit'); void loadAudit(1) }}>Audit log</button>}{view === 'users' && canManage && <button className="staff-primary" onClick={beginCreate}>Add staff user</button>}</div></div>
       {notice && <div className="staff-notice">{notice}</div>}{error && <div className="staff-error">{error}</div>}
 
-      {showForm && <form className="staff-form" onSubmit={save}>
+      {view === 'users' && showForm && <form className="staff-form" onSubmit={save}>
         <div className="staff-form-heading"><div><h2>{editing ? 'Edit staff user' : 'Create staff user'}</h2><p>Super Admin cannot be assigned to new users.</p></div><button type="button" className="staff-close" onClick={() => setShowForm(false)}>Close</button></div>
         <div className="staff-fields">
           <label>Name<input required maxLength={255} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
@@ -100,8 +116,10 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
         <div className="staff-form-actions"><button type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="staff-primary" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create user'}</button></div>
       </form>}
 
-      <div className="staff-table-wrap"><table className="staff-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td>{user.name}</td><td>{user.email}</td><td>{user.roles.join(', ') || '—'}</td><td>{user.permissions.length} effective</td><td><span className={user.is_active ? 'staff-status active' : 'staff-status'}>{user.is_active ? 'Active' : 'Inactive'}</span></td><td className="staff-actions"><button onClick={() => beginEdit(user)}>Edit</button><button className="danger" onClick={() => void remove(user)}>Delete</button></td></tr>)}</tbody></table>{users.length === 0 && <div className="staff-empty">No staff users found.</div>}</div>
-      <div className="staff-pagination"><span>Page {currentPage} of {lastPage}</span><button disabled={currentPage <= 1} onClick={() => void load(currentPage - 1)}>Previous</button><button disabled={currentPage >= lastPage} onClick={() => void load(currentPage + 1)}>Next</button></div>
+      {view === 'users' && <><div className="staff-table-wrap"><table className="staff-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td>{user.name}</td><td>{user.email}</td><td>{user.roles.join(', ') || '—'}</td><td>{user.permissions.length} effective</td><td><span className={user.is_active ? 'staff-status active' : 'staff-status'}>{user.is_active ? 'Active' : 'Inactive'}</span></td><td className="staff-actions"><button onClick={() => beginEdit(user)}>Edit</button><button className="danger" onClick={() => void remove(user)}>Delete</button></td></tr>)}</tbody></table>{users.length === 0 && <div className="staff-empty">No staff users found.</div>}</div>
+      <div className="staff-pagination"><span>Page {currentPage} of {lastPage}</span><button disabled={currentPage <= 1} onClick={() => void load(currentPage - 1)}>Previous</button><button disabled={currentPage >= lastPage} onClick={() => void load(currentPage + 1)}>Next</button></div></>}
+      {view === 'audit' && <><div className="staff-table-wrap"><table className="staff-table audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Changed fields</th><th>Result</th><th>IP</th></tr></thead><tbody>{auditEntries.map(entry => <tr key={entry.id}><td>{entry.created_at ? new Date(entry.created_at).toLocaleString() : '—'}</td><td>{entry.actor ? <>{entry.actor.name}<small>{entry.actor.email}</small></> : 'Deleted user'}</td><td><code>{entry.method}</code> {entry.action.split('\\').pop()}</td><td>{entry.subject_type ? `${entry.subject_type} #${entry.subject_id ?? '—'}` : entry.route}</td><td>{entry.changed_fields.length ? entry.changed_fields.join(', ') : '—'}</td><td>{entry.status_code}</td><td>{entry.ip_address ?? '—'}</td></tr>)}</tbody></table>{auditEntries.length === 0 && <div className="staff-empty">No audit events recorded yet.</div>}</div>
+      <div className="staff-pagination"><span>Page {auditPage} of {auditLastPage}</span><button disabled={auditPage <= 1} onClick={() => void loadAudit(auditPage - 1)}>Previous</button><button disabled={auditPage >= auditLastPage} onClick={() => void loadAudit(auditPage + 1)}>Next</button></div></>}
     </section>
   </main>
 }

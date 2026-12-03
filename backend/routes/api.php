@@ -10,14 +10,16 @@ use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\OrganizationWalletController;
+use App\Http\Controllers\Api\AuditLogController;
 use Illuminate\Support\Facades\Route;
 Route::post('/auth/login',[AuthController::class,'login'])->middleware('throttle:5,1');
 Route::post('/payments/webhook',[PaymentController::class,'webhook'])->name('payments.webhook');
-Route::middleware('auth:sanctum')->group(function():void {
+Route::middleware(['auth:sanctum','audit.admin'])->group(function():void {
  Route::get('/auth/me',[AuthController::class,'me']);
  Route::post('/auth/logout',[AuthController::class,'logout']);
  Route::get('/admin-users/options',[AdminUserController::class,'options'])->middleware('permission:admins.manage');
  Route::apiResource('admin-users',AdminUserController::class)->middleware('permission:admins.manage');
+ Route::get('/audit-logs',[AuditLogController::class,'index'])->middleware(['role:Super Admin','permission:audit.view']);
  Route::get('/organizations/export',[OrganizationController::class,'export'])->middleware('permission:organizations.export');
  Route::post('/organizations/bulk',[OrganizationController::class,'bulk'])->middleware('permission:organizations.manage');
  Route::patch('/organizations/{organization}/status',[OrganizationController::class,'updateStatus'])->middleware('permission:organizations.manage');

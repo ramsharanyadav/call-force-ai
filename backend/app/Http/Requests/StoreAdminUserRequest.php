@@ -13,7 +13,7 @@ class StoreAdminUserRequest extends FormRequest
     {
         return ['name'=>['required','string','max:255'],'email'=>['required','email','max:255','unique:users,email'],
             'password'=>['required','string','min:12','confirmed'],'role'=>['required','string',Rule::in(['Finance','Support']),Rule::exists('roles','name')->where('guard_name','web')],
-            'permissions'=>['sometimes','array'],'permissions.*'=>['string',Rule::exists('permissions','name')->where('guard_name','web'),Rule::notIn(['admins.manage'])],
+            'permissions'=>['sometimes','array'],'permissions.*'=>['string',Rule::exists('permissions','name')->where('guard_name','web'),Rule::notIn(['admins.manage','audit.view'])],
             'is_active'=>['sometimes','boolean']];
     }
 }

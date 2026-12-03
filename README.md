@@ -67,6 +67,7 @@ Configure custom emails/passwords with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWOR
 ## What is included
 
 - Sanctum login and API permission enforcement for Super Admin, Finance, and Support.
+- Append-only admin audit history for authenticated write actions, viewable only by Super Admin.
 - Super Admin staff-user CRUD with Finance/Support assignment and checkable direct permission grants; Super Admin cannot be assigned through the user form or API.
 - Organization and agent management; packages, purchase history, Stripe Checkout, and idempotent wallet credits.
 - Agent phone numbers are optional and validated in E.164 format.
@@ -106,13 +107,10 @@ Indexes support the common lookup paths: organization email and status/date list
 - Store all money as integer paise. Keep the wallet balance as the current total and append immutable transaction rows for every credit/debit; lock the wallet during updates.
 - Keep the existing `balance_paise` and `amount_paise` names to make the integer currency unit explicit. Enforce one ledger row per polymorphic reference with a database unique index.
 - Allow a completed call to debit below zero so fake call completion is never blocked by a low wallet balance; the negative balance remains visible for staff follow-up.
+- Record administrative write actions with actor, route, target, response code, IP, and changed field names; omit submitted values so passwords, gateway secrets, and personal data are not copied into the audit trail. Restrict audit history to Super Admin.
 - Let Support view wallet balances but restrict transaction history to Super Admin and Finance. Provide no API for direct balance edits.
 - Credit a wallet only after a signed webhook or a server-verified successful Stripe Checkout session. Route payment orchestration through a provider contract so another gateway can be added as an adapter.
 - Store gateway credentials encrypted in the database when configured in the admin panel; display only a masked publishable-key suffix. Environment credentials remain supported for local/test setup.
 - Snapshot each fake dial attempt in the call ledger. Unanswered/declined/failed attempts have zero billed cost and revenue; answered calls carry the configured cost and wallet debit. Profit is revenue minus cost and margin is returned in basis points.
 - Simulate telephony with queued campaign jobs. Staff create campaigns on behalf of a selected organization; there is no separate customer organization login. Use a configurable fake dialer, organization concurrency limit, E.164 numbers, upload caps, and per-agent active-campaign guard.
-- Defer audit logs, two-factor authentication, and scheduled finance email until the required modules are complete.
-
-## Five-minute walkthrough
-
-See [SCREEN_RECORDING_SCRIPT.md](SCREEN_RECORDING_SCRIPT.md) for the timed demo outline and narration.
+- Add an append-only audit log for authenticated staff writes; defer two-factor authentication and scheduled finance email as optional bonus work.

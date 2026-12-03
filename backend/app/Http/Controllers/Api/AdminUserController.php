@@ -24,7 +24,7 @@ class AdminUserController extends Controller
         return response()->json(['data'=>[
             'roles'=>$roles->pluck('name')->values(),
             'role_permissions'=>$roles->mapWithKeys(fn(Role $role)=>[$role->name=>$role->permissions->pluck('name')->values()]),
-            'permissions'=>Permission::query()->where('guard_name','web')->where('name','!=','admins.manage')->orderBy('name')->pluck('name')->values(),
+            'permissions'=>Permission::query()->where('guard_name','web')->whereNotIn('name',['admins.manage','audit.view'])->orderBy('name')->pluck('name')->values(),
         ]]);
     }
 

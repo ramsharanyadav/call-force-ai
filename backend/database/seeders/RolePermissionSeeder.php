@@ -9,7 +9,7 @@ class RolePermissionSeeder extends Seeder
  public function run():void
  {
   app(PermissionRegistrar::class)->forgetCachedPermissions();
-  $names=['admins.manage','organizations.view','organizations.manage','organizations.export','agents.view','agents.manage','packages.manage','payments.manage','payments.configure','finance.view','finance.export','dashboard.view','campaigns.manage'];
+  $names=['admins.manage','audit.view','organizations.view','organizations.manage','organizations.export','agents.view','agents.manage','packages.manage','payments.manage','payments.configure','finance.view','finance.export','dashboard.view','campaigns.manage'];
   foreach($names as $name)Permission::findOrCreate($name,'web');
   $all=Permission::where('guard_name','web')->get();
   Role::findOrCreate('Super Admin','web')->syncPermissions($all);
