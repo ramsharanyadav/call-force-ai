@@ -26,10 +26,10 @@ Run the commands from a shell with PHP 8.4, Composer, Node.js/npm, and MySQL ava
    cd backend && composer install && php artisan key:generate && php artisan migrate --seed
    ```
 
-5. Install the separate SPA and create its environment file:
+5. Install the separate SPA (the default API URL is `http://localhost:8000/api`; set `VITE_API_URL` in `frontend/.env` only if it differs):
 
    ```sh
-   cd frontend && cp .env.example .env && npm install
+   cd frontend && npm install
    ```
 
 6. Start the Laravel API in a terminal:
@@ -50,6 +50,35 @@ Run the commands from a shell with PHP 8.4, Composer, Node.js/npm, and MySQL ava
    cd backend && php artisan queue:work --tries=3
    ```
 
+### Monthly finance email
+
+Reports are sent manually; no scheduler is configured. Set `FINANCE_MONTHLY_REPORT_RECIPIENTS` in `backend/.env` to comma-separated addresses, or leave it blank to send to active Finance users. Each completed month is recorded once; a period already marked sent is skipped to prevent duplicate emails.
+
+For immediate sending with transport errors shown in the command output:
+
+```sh
+cd backend
+php artisan finance:dispatch-monthly-report --period=2026-11 --sync
+```
+
+Replace the period with any completed month that has not already been sent. `--sync` runs the delivery immediately and does not require the queue worker. To queue it instead, omit `--sync`; the database queue worker must be running. If a queued delivery fails, inspect `php artisan queue:failed` and `storage/logs/laravel.log`.
+
+The local mailer defaults to `log`, so messages are written to Laravel’s log. For Mailtrap testing, use credentials from **Email Sandbox → Integration → SMTP**; sandbox messages are captured in its inbox and do not reach real recipients. For real delivery, use Mailtrap **Email API/SMTP → Sending Domains**, verify a domain you own, and copy the SMTP credentials shown for that domain. Mailtrap’s live SMTP settings look like this:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=live.smtp.mailtrap.io
+MAIL_PORT=587
+MAIL_USERNAME=api
+MAIL_PASSWORD=your_mailtrap_token
+MAIL_SCHEME=
+MAIL_FROM_ADDRESS=finance@your-verified-domain.com
+MAIL_FROM_NAME="Call Force AI"
+FINANCE_MONTHLY_REPORT_RECIPIENTS=you@example.com
+```
+
+Keep the token in `.env`, never in Git. See [Mailtrap’s SMTP instructions](https://github.com/mailtrap/mailtrap-docs/blob/main/documentation/email-api-smtp/smtp-integration.md) and [sending-domain setup](https://docs.mailtrap.io/getting-started).
+
 The app is at `http://localhost:5173`; the API is at `http://localhost:8000`. For Stripe webhook testing, additionally run `stripe listen --forward-to http://localhost:8000/api/payments/webhook` and copy its `whsec_...` value into `STRIPE_WEBHOOK_SECRET` in `backend/.env`.
 
 ## Seeded test logins
@@ -68,6 +97,7 @@ Configure custom emails/passwords with `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWOR
 
 - Sanctum login and API permission enforcement for Super Admin, Finance, and Support.
 - Append-only admin audit history for authenticated write actions, viewable only by Super Admin.
+- Queued monthly finance email with integer-paise totals and per-organization revenue, cost, profit/loss, and margin.
 - Super Admin staff-user CRUD with Finance/Support assignment and checkable direct permission grants; Super Admin cannot be assigned through the user form or API.
 - Organization and agent management; packages, purchase history, Stripe Checkout, and idempotent wallet credits.
 - Agent phone numbers are optional and validated in E.164 format.
@@ -113,4 +143,5 @@ Indexes support the common lookup paths: organization email and status/date list
 - Store gateway credentials encrypted in the database when configured in the admin panel; display only a masked publishable-key suffix. Environment credentials remain supported for local/test setup.
 - Snapshot each fake dial attempt in the call ledger. Unanswered/declined/failed attempts have zero billed cost and revenue; answered calls carry the configured cost and wallet debit. Profit is revenue minus cost and margin is returned in basis points.
 - Simulate telephony with queued campaign jobs. Staff create campaigns on behalf of a selected organization; there is no separate customer organization login. Use a configurable fake dialer, organization concurrency limit, E.164 numbers, upload caps, and per-agent active-campaign guard.
-- Add an append-only audit log for authenticated staff writes; defer two-factor authentication and scheduled finance email as optional bonus work.
+- Add an append-only audit log for authenticated staff writes;
+- Dispatch the previous complete month's finance report to configured addresses or active Finance users; use one unique report row per month to prevent duplicate sends. Keep local mail delivery on the log driver until SMTP is configured.
