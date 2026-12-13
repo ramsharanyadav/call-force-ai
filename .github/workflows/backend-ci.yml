@@ -73,32 +73,6 @@ jobs:
       - name: Check Laravel application
         run: php artisan --version
 
-      - name: Compare PHP Files
-        run: |
-          sha256sum app/Services/AgentQuery.php
-          sha256sum app/Services/OrganizationQuery.php
-          sha256sum routes/api.php
-
-      - name: Debug CI Environment
-        run: |
-          echo "Commit SHA:"
-          git rev-parse HEAD
-
-          echo "PHP Version:"
-          php -v
-
-          echo "Pint Version:"
-          vendor/bin/pint --version
-
-          echo "Composer Pint Version:"
-          composer show laravel/pint
-
-          echo "Pint Configuration:"
-          ls -la pint.json .php-cs-fixer.php 2>/dev/null || true
-
-          echo "Git Status:"
-          git status --short
-
       # Step 8: Check code formatting
       - name: Check Laravel Pint
         run: vendor/bin/pint --test

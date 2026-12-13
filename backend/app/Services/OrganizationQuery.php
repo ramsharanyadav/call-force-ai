@@ -21,6 +21,6 @@ class OrganizationQuery
             ->when($filters['created_to'] ?? null, fn (Builder $q, string $date) => $q->whereDate('created_at', '<=', $date))
             ->when(isset($filters['sms_enabled']), fn (Builder $q) => $q->where('sms_enabled', $filters['sms_enabled']))
             ->when(isset($filters['call_transfer_enabled']), fn (Builder $q) => $q->where('call_transfer_enabled', $filters['call_transfer_enabled']))
-            ->when(isset($filters['caller_memory_enabled']), fn (Builder $q) => $q->where('caller_memory_enabled',$filters['caller_memory_enabled']));
+            ->when(isset($filters['caller_memory_enabled']), fn (Builder $q) => $q->where('caller_memory_enabled', $filters['caller_memory_enabled']));
     }
 }

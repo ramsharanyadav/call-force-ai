@@ -17,6 +17,6 @@ class AgentQuery
             ->when($filters['organization_id'] ?? null, fn (Builder $q, int $id) => $q->where('organization_id', $id))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->when($filters['direction'] ?? null, fn (Builder $q, string $direction) => $q->where('direction', $direction))
-            ->when($filters['channel'] ?? null, fn (Builder $q, string $channel) => $q->where('channel',$channel));
+            ->when($filters['channel'] ?? null, fn (Builder $q, string $channel) => $q->where('channel', $channel));
     }
 }

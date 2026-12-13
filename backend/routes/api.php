@@ -61,5 +61,5 @@ Route::middleware(['auth:sanctum', 'audit.admin'])->group(function (): void {
     Route::post('/packages', [PackageController::class, 'store'])->middleware('permission:packages.manage');
     Route::get('/packages/{package}', [PackageController::class, 'show'])->middleware('permission:packages.manage');
     Route::match(['put', 'patch'], '/packages/{package}', [PackageController::class, 'update'])->middleware('permission:packages.manage');
-    Route::delete('/packages/{package}',[PackageController::class, 'destroy'])->middleware('permission:packages.manage');
+    Route::delete('/packages/{package}', [PackageController::class, 'destroy'])->middleware('permission:packages.manage');
 });
