@@ -1,0 +1,94 @@
+name: Backend CI - Laravel 13
+
+# 1. Workflow triggers
+on: 
+  push:
+    branches: 
+      -main
+
+  pull_request:
+    branches:
+      -main
+
+  workflow_dispatch:
+
+# 2. Repository permissions
+permissions:
+  contents: read
+
+# 3. Job configuration
+jobs:
+  laravel-ci:
+
+    name: Laravel Backend Checks
+    runs-on: ubuntu-latest
+
+    # 4. Default working directory
+    defaults:
+      run:
+        working-directory: backend
+    
+    # 5. Environment variables for testing
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+
+    # 6. Pipeline steps
+    steps:
+      
+      # Step 1: Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Setup PHP
+      - name: PHP Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, bcmath, pdo_sqlite, sqlite3, curl, fileinfo
+          coverage: none
+          tools: composer:v2
+
+      # Step 3: Display PHP and Composer versions
+      - name: Check PHP and Composer version
+        run: |
+          php -v
+          composer --version
+
+      # Step 4: Validate Composer configuration
+      - name: Validate Composer files
+        run: composer validate --no-check-publish
+
+      # Step 5: Install dependencies
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+      
+      # Step 6: Prepare Laravel environment
+      - name: Configure Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Step 7: Check Laravel application
+      - name: Check Laravel application
+        run: php artisan --version
+
+      # Step 8: Check code formatting
+      - name: Check Laravel Pint
+        run: vender/bin/pint --test
+      
+      # Step 9: Execute automated tests
+      - name: Run Laravel tests
+        run: composer test
+
+
+
+
+
+       
+
+
+
+    
+  
