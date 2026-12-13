@@ -73,7 +73,7 @@ jobs:
       - name: Check Laravel application
         run: php artisan --version
 
-        - name: Compare PHP Files
+      - name: Compare PHP Files
         run: |
           sha256sum app/Services/AgentQuery.php
           sha256sum app/Services/OrganizationQuery.php
