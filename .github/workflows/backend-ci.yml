@@ -1,3 +1,4 @@
+
 name: Backend CI - Laravel 13
 
 # Workflow triggers
@@ -19,7 +20,6 @@ permissions:
 # Job configuration
 jobs:
   laravel-ci:
-
     name: Laravel Backend Checks
     runs-on: ubuntu-latest
 
@@ -27,7 +27,7 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    
+
     # Environment variables for testing
     env:
       APP_ENV: testing
@@ -36,13 +36,12 @@ jobs:
 
     # Pipeline steps
     steps:
-      
       # Step 1: Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
       # Step 2: Setup PHP
-      - name: PHP Setup PHP 8.4
+      - name: Setup PHP 8.4
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -63,7 +62,7 @@ jobs:
       # Step 5: Install dependencies
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
-      
+
       # Step 6: Prepare Laravel environment
       - name: Configure Laravel environment
         run: |
@@ -76,19 +75,8 @@ jobs:
 
       # Step 8: Check code formatting
       - name: Check Laravel Pint
-        run: vender/bin/pint --test
-      
+        run: vendor/bin/pint --test
+
       # Step 9: Execute automated tests
       - name: Run Laravel tests
         run: composer test
-
-
-
-
-
-       
-
-
-
-    
-  
