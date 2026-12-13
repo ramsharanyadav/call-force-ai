@@ -6,13 +6,13 @@ use App\Models\Organization;
 use App\Models\Package;
 use App\Models\PackagePurchase;
 use App\Models\PaymentGatewayConfig;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PaymentWebhookIdempotencyTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_replaying_a_stripe_event_credits_the_wallet_once(): void
     {

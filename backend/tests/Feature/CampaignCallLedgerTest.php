@@ -9,14 +9,14 @@ use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
 use App\Models\Organization;
 use App\Services\Campaigns\FakeDialer;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Mockery;
 use Tests\TestCase;
 
 class CampaignCallLedgerTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_every_fake_dial_attempt_gets_a_ledger_row_and_answered_call_is_billed(): void
     {
