@@ -1,40 +1,40 @@
 name: Backend CI - Laravel 13
 
-# 1. Workflow triggers
-on: 
+# Workflow triggers
+on:
   push:
-    branches: 
-      -main
+    branches:
+      - main
 
   pull_request:
     branches:
-      -main
+      - main
 
   workflow_dispatch:
 
-# 2. Repository permissions
+# Repository permissions
 permissions:
   contents: read
 
-# 3. Job configuration
+# Job configuration
 jobs:
   laravel-ci:
 
     name: Laravel Backend Checks
     runs-on: ubuntu-latest
 
-    # 4. Default working directory
+    # Default working directory
     defaults:
       run:
         working-directory: backend
     
-    # 5. Environment variables for testing
+    # Environment variables for testing
     env:
       APP_ENV: testing
       DB_CONNECTION: sqlite
       DB_DATABASE: ":memory:"
 
-    # 6. Pipeline steps
+    # Pipeline steps
     steps:
       
       # Step 1: Checkout repository
