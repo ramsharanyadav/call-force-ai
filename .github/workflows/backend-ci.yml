@@ -73,6 +73,12 @@ jobs:
       - name: Check Laravel application
         run: php artisan --version
 
+        - name: Compare PHP Files
+        run: |
+          sha256sum app/Services/AgentQuery.php
+          sha256sum app/Services/OrganizationQuery.php
+          sha256sum routes/api.php
+
       - name: Debug CI Environment
         run: |
           echo "Commit SHA:"
