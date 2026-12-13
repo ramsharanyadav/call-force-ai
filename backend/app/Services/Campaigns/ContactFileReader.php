@@ -53,7 +53,7 @@ class ContactFileReader
             throw ValidationException::withMessages(['file' => 'XLSX upload requires the PHP zip extension.']);
         }
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
             throw ValidationException::withMessages(['file' => 'The Excel workbook could not be opened.']);
         }

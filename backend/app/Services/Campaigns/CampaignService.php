@@ -31,10 +31,12 @@ class CampaignService
             $phone = $row['phone'];
             if (! preg_match('/^\+[1-9][0-9]{1,14}$/', $phone)) {
                 $invalidCount++;
+
                 continue;
             }
             if (isset($seen[$phone])) {
                 $duplicateCount++;
+
                 continue;
             }
             $seen[$phone] = true;

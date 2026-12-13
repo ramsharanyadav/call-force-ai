@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Agent;
 use App\Models\CallLedgerEntry;
 use App\Models\Organization;
+
 class DashboardService
 {
     public function data(): array

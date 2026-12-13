@@ -15,7 +15,18 @@ class Campaign extends Model
         return ['started_at' => 'datetime', 'finished_at' => 'datetime'];
     }
 
-    public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }
-    public function agent(): BelongsTo { return $this->belongsTo(Agent::class); }
-    public function contacts(): HasMany { return $this->hasMany(CampaignContact::class); }
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class);
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(CampaignContact::class);
+    }
 }

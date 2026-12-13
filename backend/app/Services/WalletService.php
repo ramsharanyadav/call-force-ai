@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Organization;
 use App\Models\CallLedgerEntry;
+use App\Models\Organization;
 use App\Models\PackagePurchase;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
-use Illuminate\Database\QueryException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -44,7 +44,7 @@ final class WalletService
         $idempotencyKey = $this->idempotencyKey($reference, $referenceType, $referenceId);
 
         try {
-            return DB::transaction(function () use ($organization, $amount, $reference, $referenceType, $referenceId, $idempotencyKey, $type, $description): WalletTransaction {
+            return DB::transaction(function () use ($organization, $amount, $referenceType, $referenceId, $idempotencyKey, $type, $description): WalletTransaction {
                 $wallet = Wallet::query()->firstOrCreate(
                     ['organization_id' => $organization->id],
                     ['balance_paise' => 0, 'currency' => 'INR'],

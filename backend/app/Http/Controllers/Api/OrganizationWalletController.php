@@ -7,7 +7,6 @@ use App\Http\Requests\WalletTransactionFilterRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
 use App\Models\Organization;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
 class OrganizationWalletController extends Controller

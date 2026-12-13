@@ -6,6 +6,7 @@ use App\Mail\MonthlyFinanceReportMail;
 use App\Models\CallLedgerEntry;
 use App\Models\MonthlyFinanceReport;
 use App\Services\MonthlyFinanceReportRecipients;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-class SendMonthlyFinanceReport implements ShouldQueue, ShouldBeUnique
+class SendMonthlyFinanceReport implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -62,6 +63,7 @@ class SendMonthlyFinanceReport implements ShouldQueue, ShouldBeUnique
         $to = $recipients->all();
         if ($to === []) {
             $this->markFailed('No active Finance recipients are configured.');
+
             return;
         }
 
@@ -89,7 +91,7 @@ class SendMonthlyFinanceReport implements ShouldQueue, ShouldBeUnique
     }
 
     /** @return array<string, mixed> */
-    private function summarize(\Carbon\Carbon $start, \Carbon\Carbon $endExclusive): array
+    private function summarize(Carbon $start, Carbon $endExclusive): array
     {
         $calls = CallLedgerEntry::query()
             ->where('started_at', '>=', $start)

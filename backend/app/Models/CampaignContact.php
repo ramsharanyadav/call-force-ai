@@ -14,5 +14,8 @@ class CampaignContact extends Model
         return ['custom_fields' => 'array', 'attempts' => 'integer', 'duration_seconds' => 'integer', 'cost_paise' => 'integer', 'revenue_paise' => 'integer', 'last_attempt_at' => 'datetime'];
     }
 
-    public function campaign(): BelongsTo { return $this->belongsTo(Campaign::class); }
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
+    }
 }

@@ -155,6 +155,7 @@ class CampaignController extends Controller
         }
 
         $value = (string) $value;
+
         return preg_match('/^[\s=+\-@]/u', $value) ? "'".$value : $value;
     }
 }

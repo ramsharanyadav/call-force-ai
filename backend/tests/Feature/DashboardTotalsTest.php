@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CallLedgerEntry;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\DashboardService;
 use Database\Seeders\RolePermissionSeeder;
@@ -22,7 +23,7 @@ class DashboardTotalsTest extends TestCase
     public function test_month_cards_match_the_current_month_chart_bucket(): void
     {
         $baseline = app(DashboardService::class)->data();
-        $organization = \App\Models\Organization::query()->create(['name' => 'Dashboard totals org', 'status' => 'active']);
+        $organization = Organization::query()->create(['name' => 'Dashboard totals org', 'status' => 'active']);
         CallLedgerEntry::query()->create([
             'organization_id' => $organization->id,
             'call_reference' => 'dashboard-current-month-call',

@@ -109,6 +109,7 @@ final class StripePaymentProvider implements PaymentProvider
 
         $parts = collect(explode(',', $signature))->mapWithKeys(function (string $part): array {
             [$key, $value] = array_pad(explode('=', trim($part), 2), 2, null);
+
             return [$key => $value];
         });
         $timestamp = $parts->get('t');

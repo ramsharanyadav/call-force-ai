@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\CampaignContact;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\CampaignContact */
+/** @mixin CampaignContact */
 class CampaignContactResource extends JsonResource
 {
     public function toArray(Request $request): array

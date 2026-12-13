@@ -7,7 +7,6 @@ use App\Jobs\RunCampaignJob;
 use App\Models\Agent;
 use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
-use App\Models\CampaignContact;
 use App\Models\Organization;
 use App\Services\Campaigns\FakeDialer;
 use Illuminate\Foundation\Testing\DatabaseTransactions;

@@ -1,15 +1,25 @@
 <?php
+
 namespace App\Http\Requests;
+
 use Illuminate\Foundation\Http\FormRequest;
+
 class LoginRequest extends FormRequest
 {
-    protected function prepareForValidation():void
+    protected function prepareForValidation(): void
     {
-        if($this->filled('email')) $this->merge(['email'=>strtolower($this->input('email'))]);
+        if ($this->filled('email')) {
+            $this->merge(['email' => strtolower($this->input('email'))]);
+        }
     }
-    public function authorize():bool { return true; }
-    public function rules():array
+
+    public function authorize(): bool
     {
-        return ['email'=>['required','email','max:255'],'password'=>['required','string','max:255'],'device_name'=>['required','string','max:100']];
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return ['email' => ['required', 'email', 'max:255'], 'password' => ['required', 'string', 'max:255'], 'device_name' => ['required', 'string', 'max:100']];
     }
 }

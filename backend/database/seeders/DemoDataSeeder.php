@@ -18,21 +18,24 @@ use Illuminate\Support\Facades\DB;
 class DemoDataSeeder extends Seeder
 {
     private const ORGANIZATION_COUNT = 50;
+
     private const AGENTS_PER_ORGANIZATION = 4;
+
     private const WALLET_CREDIT_COUNT = 20000;
+
     private const CALL_COUNT = 20000;
 
     public function run(): void
     {
         if (app()->environment('production')) {
             $this->command?->warn('Demo data was skipped in production.');
+
             return;
         }
 
         $organizations = $this->seedOrganizations();
         $this->seedAgents($organizations);
-        $wallets = $organizations->map(fn (Organization $organization) =>
-            $organization->wallet()->firstOrCreate([], ['balance_paise' => 0, 'currency' => 'INR'])
+        $wallets = $organizations->map(fn (Organization $organization) => $organization->wallet()->firstOrCreate([], ['balance_paise' => 0, 'currency' => 'INR'])
         );
 
         $demoPackage = Package::query()->firstOrCreate(
@@ -287,7 +290,9 @@ class DemoDataSeeder extends Seeder
                 'last_attempt_at' => $attemptedAt,
             ])->save();
 
-            if ($contact->status === 'ended') $this->seedCompletedCall($completed, $agent, $contact, $cost, $revenue);
+            if ($contact->status === 'ended') {
+                $this->seedCompletedCall($completed, $agent, $contact, $cost, $revenue);
+            }
         }
 
         $stopped = Campaign::query()->firstOrCreate(

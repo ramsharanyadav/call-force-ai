@@ -20,18 +20,21 @@ class DispatchMonthlyFinanceReport extends Command
         $periodValue = $this->option('period') ?: CarbonImmutable::now()->subMonthNoOverflow()->format('Y-m');
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodValue)) {
             $this->error('The period must use YYYY-MM format.');
+
             return self::FAILURE;
         }
 
         $periodStart = CarbonImmutable::createFromFormat('!Y-m', $periodValue, config('app.timezone'));
         if (! $periodStart || $periodStart->startOfMonth()->greaterThanOrEqualTo(CarbonImmutable::now()->startOfMonth())) {
             $this->error('A report can only be generated for a completed month.');
+
             return self::FAILURE;
         }
 
         $to = $recipients->all();
         if ($to === []) {
             $this->warn('No Finance report recipients are configured; no report was queued.');
+
             return self::SUCCESS;
         }
 
@@ -44,12 +47,14 @@ class DispatchMonthlyFinanceReport extends Command
 
         if ($report->sent_at) {
             $this->info('The finance report for '.$periodValue.' was already sent.');
+
             return self::SUCCESS;
         }
 
         $retryAfter = now()->subHours((int) config('finance_reports.dispatch_retry_after_hours', 24));
         if (! $this->option('sync') && in_array($report->status, ['queued', 'sending'], true) && $report->dispatched_at?->greaterThan($retryAfter)) {
             $this->info('The finance report for '.$periodValue.' is already queued or being sent.');
+
             return self::SUCCESS;
         }
 
@@ -74,11 +79,13 @@ class DispatchMonthlyFinanceReport extends Command
             ])->save();
             $verb = $this->option('sync') ? 'sent' : 'queued';
             $this->error('The monthly report could not be '.$verb.': '.$exception->getMessage());
+
             return self::FAILURE;
         }
 
         $message = $this->option('sync') ? 'Sent' : 'Queued';
         $this->info($message.' the finance report for '.$periodValue.' to '.count($to).' recipient(s).');
+
         return self::SUCCESS;
     }
 }

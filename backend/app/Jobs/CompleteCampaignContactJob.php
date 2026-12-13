@@ -36,6 +36,7 @@ class CompleteCampaignContactJob implements ShouldQueue
                 $contact->forceFill(['status' => 'cancelled'])->save();
                 CallLedgerEntry::query()->where('call_reference', 'campaign-contact-'.$contact->id.'-attempt-'.$contact->attempts)
                     ->update(['status' => 'cancelled']);
+
                 return $campaign->id;
             }
 

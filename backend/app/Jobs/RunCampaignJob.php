@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Models\CallLedgerEntry;
 use App\Models\Campaign;
 use App\Models\CampaignContact;
-use App\Models\CallLedgerEntry;
 use App\Models\Organization;
 use App\Services\Campaigns\FakeDialer;
 use Illuminate\Bus\Queueable;
@@ -42,6 +42,7 @@ class RunCampaignJob implements ShouldQueue
                 if (! $inFlight) {
                     $campaign->forceFill(['status' => 'completed', 'finished_at' => now()])->save();
                 }
+
                 return ['state' => 'empty'];
             }
 
@@ -58,6 +59,7 @@ class RunCampaignJob implements ShouldQueue
 
         if ($claim['state'] === 'at_capacity') {
             self::dispatch($this->campaignId)->delay(now()->addSeconds(2));
+
             return;
         }
         if ($claim['state'] !== 'claimed') {
@@ -100,6 +102,7 @@ class RunCampaignJob implements ShouldQueue
         if ($outcome === 'answered') {
             CompleteCampaignContactJob::dispatch($contact->id)->delay(now()->addSeconds(3));
             self::dispatch($this->campaignId);
+
             return;
         }
 

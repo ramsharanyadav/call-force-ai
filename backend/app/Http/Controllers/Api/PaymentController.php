@@ -34,6 +34,7 @@ class PaymentController extends Controller
             $result = $payments->startCheckout($organization, $package, $data['idempotency_key']);
         } catch (Throwable $exception) {
             report($exception);
+
             return response()->json(['message' => 'Checkout could not be started. Check payment configuration and try again.'], 422);
         }
 
@@ -53,6 +54,7 @@ class PaymentController extends Controller
             $purchase = $payments->refreshCheckoutStatus((int) $data['purchase_id']);
         } catch (Throwable $exception) {
             report($exception);
+
             return response()->json(['message' => 'Stripe could not confirm this checkout yet. Refresh purchase history and try again.'], 502);
         }
 
@@ -66,6 +68,7 @@ class PaymentController extends Controller
             $processed = $payments->processWebhook($event);
         } catch (Throwable $exception) {
             report($exception);
+
             return response()->json(['message' => 'Invalid payment webhook.'], 400);
         }
 
