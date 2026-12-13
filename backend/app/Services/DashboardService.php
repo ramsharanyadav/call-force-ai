@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Agent;
 use App\Models\CallLedgerEntry;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class DashboardService
 {
@@ -13,9 +15,23 @@ class DashboardService
         $monthStart = now()->startOfMonth();
         $now = now();
         $trendStart = $monthStart->copy()->subMonths(11);
+
+        $driver = DB::connection()->getDriverName();
+
+        $monthExpression = match ($driver) {
+            'mysql', 'mariadb' => "DATE_FORMAT(started_at, '%Y-%m')",
+            'sqlite' => "strftime('%Y-%m', started_at)",
+            default => throw new RuntimeException("Unsupported database driver: {$driver}"),
+        };
+
         $monthlyRows = CallLedgerEntry::query()
             ->whereBetween('started_at', [$trendStart, $now])
-            ->selectRaw("DATE_FORMAT(started_at, '%Y-%m') as month, COUNT(*) as calls_count, SUM(cost_paise) as cost_paise, SUM(revenue_paise) as revenue_paise")
+            ->selectRaw("
+                {$monthExpression} as month,
+                COUNT(*) as calls_count,
+                SUM(cost_paise) as cost_paise,
+                SUM(revenue_paise) as revenue_paise
+            ")
             ->groupBy('month')
             ->get()
             ->keyBy('month');
