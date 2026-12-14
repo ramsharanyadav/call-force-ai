@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './AdminUsersPage.css'
 import AppHeader from './AppHeader'
@@ -26,7 +26,7 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
   const [auditPage, setAuditPage] = useState(1)
   const [auditLastPage, setAuditLastPage] = useState(1)
 
-  async function request(path: string, init: RequestInit = {}) {
+  const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const response = await fetch(api + path, {
       ...init,
       headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
@@ -34,7 +34,7 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
     const payload = response.status === 204 ? null : await response.json()
     if (!response.ok) throw new Error(payload?.message ?? 'Request failed')
     return payload
-  }
+  }, [token])
 
   async function load(page = currentPage) {
     setError('')
@@ -57,7 +57,21 @@ export default function AdminUsersPage({ token, permissions, onOrganizations, on
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load audit log') }
   }
 
-  useEffect(() => { void load(1) }, [])
+  useEffect(() => {
+    let active = true
+    void Promise.all([request('/admin-users?page=1'), request('/admin-users/options')])
+      .then(([list, available]) => {
+        if (!active) return
+        setUsers(list.data)
+        setCurrentPage(list.meta.current_page)
+        setLastPage(list.meta.last_page)
+        setOptions(available.data)
+      })
+      .catch(e => {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load staff users')
+      })
+    return () => { active = false }
+  }, [request])
 
   function beginCreate() {
     setEditing(null); setForm(emptyForm); setShowForm(true); setNotice(''); setError('')

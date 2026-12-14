@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './AgentsPage.css'
 import AppHeader from './AppHeader'
@@ -13,17 +13,22 @@ export default function AgentsPage({token,permissions,onOrganizations,onPackages
  const [rows,setRows]=useState<Agent[]>([]),[orgs,setOrgs]=useState<Org[]>([]),[draft,setDraft]=useState(blankDraft),[filters,setFilters]=useState(blankDraft)
  const [page,setPage]=useState(1),[lastPage,setLastPage]=useState(1),[editing,setEditing]=useState<Agent|null|false>(false),[form,setForm]=useState(blankForm),[notice,setNotice]=useState(''),[error,setError]=useState('')
  const canManage=permissions.includes('agents.manage')
- async function call(path:string,options:RequestInit={}){
+ const call=useCallback(async (path:string,options:RequestInit={})=>{
   const r=await fetch(api+path,{...options,headers:{Accept:'application/json',Authorization:'Bearer '+token,...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}})
   const p=r.status===204?null:await r.json();if(!r.ok)throw new Error(p?.message??'Request failed');return p
- }
+ },[token])
  async function load(next=page,applied=filters){
   setError('');const params=new URLSearchParams({page:String(next),per_page:'20'})
   Object.entries(applied).forEach(([k,v])=>{if(v)params.set(k,v)})
   try{const p=await call('/agents?'+params);setRows(p.data);setPage(p.meta.current_page);setLastPage(p.meta.last_page)}
   catch(e){setError(e instanceof Error?e.message:'Could not load agents')}
  }
- useEffect(()=>{void load(1,blankDraft);void call('/organizations?per_page=100').then(p=>setOrgs(p.data.map((o:Org)=>({id:o.id,name:o.name})))).catch(()=>{})},[])
+ useEffect(()=>{
+  const params=new URLSearchParams({page:'1',per_page:'20'})
+  Object.entries(blankDraft).forEach(([key,value])=>{if(value)params.set(key,value)})
+  void call('/agents?'+params).then(p=>{setRows(p.data);setPage(p.meta.current_page);setLastPage(p.meta.last_page)}).catch(e=>setError(e instanceof Error?e.message:'Could not load agents'))
+  void call('/organizations?per_page=100').then(p=>setOrgs(p.data.map((o:Org)=>({id:o.id,name:o.name})))).catch(()=>{})
+ },[call])
  function edit(agent?:Agent){setEditing(agent??null);setForm(agent?{organization_id:String(agent.organization_id),name:agent.name,phone_number:agent.phone_number??'',status:agent.status,direction:agent.direction,channel:agent.channel,voice:agent.voice??'',languages:(agent.languages??[]).join(', '),call_transfer_enabled:agent.call_transfer_enabled,call_transfer_target:agent.call_transfer_target??''}:{...blankForm,organization_id:orgs[0]?String(orgs[0].id):''})}
  async function save(e:FormEvent){e.preventDefault();try{
   const data={...form,organization_id:Number(form.organization_id),voice:form.voice||null,languages:form.languages.split(',').map(x=>x.trim()).filter(Boolean),call_transfer_target:form.call_transfer_enabled?form.call_transfer_target:null}

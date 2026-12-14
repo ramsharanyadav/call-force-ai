@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './FinancePage.css'
 import AppHeader from './AppHeader'
@@ -20,12 +20,12 @@ export default function FinancePage({ token, permissions, onOrganizations, onAge
   const [lastPage, setLastPage] = useState(1)
   const [error, setError] = useState('')
 
-  async function request(path: string) {
+  const request = useCallback(async (path: string) => {
     const response = await fetch(api + path, { headers: { Accept: 'application/json', Authorization: 'Bearer ' + token } })
     const payload = await response.json()
     if (!response.ok) throw new Error(payload?.message ?? 'Request failed')
     return payload
-  }
+  }, [token])
 
   function queryString(applied: Filters, targetPage = 1) {
     const query = new URLSearchParams({ page: String(targetPage), per_page: '20' })
@@ -47,8 +47,16 @@ export default function FinancePage({ token, permissions, onOrganizations, onAge
 
   useEffect(() => {
     void request('/organizations?per_page=100').then(result => setOrganizations(result.data.map((org: Organization) => ({ id: org.id, name: org.name })))).catch(() => {})
-    void load(blank, 1)
-  }, [])
+    void Promise.all([
+      request('/finance/summary?page=1&per_page=20'),
+      request('/finance/calls?page=1&per_page=20'),
+    ]).then(([summary, rows]) => {
+      setTotals(summary.data)
+      setCalls(rows.data)
+      setPage(rows.meta.current_page)
+      setLastPage(rows.meta.last_page)
+    }).catch(e => setError(e instanceof Error ? e.message : 'Could not load finance reports'))
+  }, [request])
 
   const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100)
   const margin = (bps: number | null) => bps === null ? '—' : (bps / 100).toFixed(2) + '%'

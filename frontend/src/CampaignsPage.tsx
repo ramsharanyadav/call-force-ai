@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './CampaignsPage.css'
 import AppHeader from './AppHeader'
@@ -27,7 +27,7 @@ export default function CampaignsPage({ token, permissions, onOrganizations, onA
   const [error, setError] = useState('')
   const selected = campaigns.find(campaign => campaign.id === selectedId) ?? null
 
-  async function request(path: string, options: RequestInit = {}) {
+  const request = useCallback(async (path: string, options: RequestInit = {}) => {
     const headers = new Headers(options.headers)
     headers.set('Accept', 'application/json')
     headers.set('Authorization', 'Bearer ' + token)
@@ -36,7 +36,7 @@ export default function CampaignsPage({ token, permissions, onOrganizations, onA
     const payload = await response.json()
     if (!response.ok) throw new Error(payload?.message ?? 'Request failed')
     return payload
-  }
+  }, [token])
 
   async function loadCampaigns(applied = filters) {
     const query = new URLSearchParams({ per_page: '50' })
@@ -58,8 +58,10 @@ export default function CampaignsPage({ token, permissions, onOrganizations, onA
     void Promise.all([request('/organizations?per_page=100'), request('/agents?per_page=100')])
       .then(([orgs, agentRows]) => { setOrganizations(orgs.data); setAgents(agentRows.data) })
       .catch(reason => setError(reason instanceof Error ? reason.message : 'Could not load organizations and agents'))
-    void loadCampaigns(blank).catch(reason => setError(reason instanceof Error ? reason.message : 'Could not load campaigns'))
-  }, [])
+    void request('/campaigns?per_page=50')
+      .then(result => setCampaigns(result.data))
+      .catch(reason => setError(reason instanceof Error ? reason.message : 'Could not load campaigns'))
+  }, [request])
 
   useEffect(() => {
     if (!selectedId) return
@@ -71,7 +73,7 @@ export default function CampaignsPage({ token, permissions, onOrganizations, onA
       }).catch(() => { })
     }, 2500)
     return () => window.clearInterval(timer)
-  }, [selectedId])
+  }, [request, selectedId])
 
   async function upload(event: FormEvent) {
     event.preventDefault()

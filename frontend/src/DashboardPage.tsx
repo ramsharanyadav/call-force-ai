@@ -6,6 +6,11 @@ type Month = { month: string; label: string; revenue_paise: number; cost_paise: 
 type Dashboard = { active_organizations: number; inactive_organizations: number; active_agents: number; calls_this_month: number; revenue_this_month_paise: number; cost_this_month_paise: number; profit_this_month_paise: number; monthly_trend: Month[] }
 const api = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
 
+const CURRENT_MONTH_LABEL = new Intl.DateTimeFormat('en-IN', {
+  month: 'long',
+  year: 'numeric',
+}).format(new Date())
+
 export default function DashboardPage({ token, permissions, onOrganizations, onAgents, onPackages, onFinance, onCampaigns, onAdmins, onSignOut }: { token: string; permissions: string[]; onOrganizations: () => void; onAgents: () => void; onPackages: () => void; onFinance: () => void; onCampaigns: () => void; onAdmins: () => void; onSignOut: () => void }) {
   const [data, setData] = useState<Dashboard | null>(null)
   const [error, setError] = useState('')
@@ -30,7 +35,7 @@ export default function DashboardPage({ token, permissions, onOrganizations, onA
   const groupWidth = 78
 
   return <main className="dashboard-shell"><AppHeader current="Dashboard" permissions={permissions} onCampaigns={onCampaigns} onOrganizations={onOrganizations} onAgents={onAgents} onPackages={onPackages} onFinance={onFinance} onAdmins={onAdmins} onSignOut={onSignOut}/>
-    <section className="dashboard-content"><div className="dashboard-heading"><div><small>PLATFORM OVERVIEW</small><h1>Dashboard</h1><p>Current platform activity and financial performance.</p></div><span>{new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date())}</span></div>
+    <section className="dashboard-content"><div className="dashboard-heading"><div><small>PLATFORM OVERVIEW</small><h1>Dashboard</h1><p>Current platform activity and financial performance.</p></div><span>{CURRENT_MONTH_LABEL}</span></div>
       {error&&<p className="dashboard-error" role="alert">{error}</p>}
       <div className="dashboard-cards"><article><small>Active organizations</small><b>{data?.active_organizations??'—'}</b></article><article><small>Inactive organizations</small><b>{data?.inactive_organizations??'—'}</b></article><article><small>Active agents</small><b>{data?.active_agents??'—'}</b></article><article><small>Calls this month</small><b>{data?.calls_this_month??'—'}</b></article><article><small>Revenue this month</small><b>{data?money(data.revenue_this_month_paise):'—'}</b></article><article><small>Cost this month</small><b>{data?money(data.cost_this_month_paise):'—'}</b></article><article><small>Profit / loss this month</small><b className={(data?.profit_this_month_paise??0)>=0?'dashboard-positive':'dashboard-negative'}>{data?money(data.profit_this_month_paise):'—'}</b></article></div>
       <section className="dashboard-chart-panel"><div className="dashboard-chart-heading"><div><h2>Revenue vs cost</h2><p>Monthly totals for the last 12 months</p></div><div className="dashboard-legend"><span><i className="revenue-key"/>Revenue</span><span><i className="cost-key"/>Cost</span></div></div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './OrganizationsPage.css'
 import AppHeader from './AppHeader'
@@ -36,7 +36,7 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
   const canManage = permissions.includes('organizations.manage')
   const canExport = permissions.includes('organizations.export')
 
-  async function request(path: string, options: RequestInit = {}) {
+  const request = useCallback(async (path: string, options: RequestInit = {}) => {
     const response = await fetch(api + path, {
       ...options,
       headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
@@ -44,7 +44,7 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
     const payload = response.status === 204 ? null : await response.json()
     if (!response.ok) throw new Error(payload?.message ?? 'Request failed')
     return payload
-  }
+  }, [token])
 
   async function load(targetPage = page, applied = filters) {
     setError('')
@@ -59,7 +59,18 @@ export default function OrganizationsPage({ token, permissions, onSignOut, onAge
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load organizations') }
   }
 
-  useEffect(() => { void load(1, blankFilters) }, [])
+  useEffect(() => {
+    const params = new URLSearchParams({ page: '1', per_page: '20' })
+    Object.entries(blankFilters).forEach(([key, value]) => { if (value !== '') params.set(key, value) })
+    void request('/organizations?' + params.toString())
+      .then(payload => {
+        setRows(payload.data)
+        setPage(payload.meta.current_page)
+        setLastPage(payload.meta.last_page)
+        setSelected([])
+      })
+      .catch(e => setError(e instanceof Error ? e.message : 'Could not load organizations'))
+  }, [request])
 
   function edit(org?: Org) {
     setEditing(org ?? null)
