@@ -22,42 +22,42 @@ jobs:
     name: React Frontend Checks
     runs-on: ubuntu-latest
 
-  # Default working directory
-  defaults:
-    run:
-      working-directory: frontend
+    # Default working directory
+    defaults:
+      run:
+        working-directory: frontend
   
-  # Step 1: Checkout repository
-  steps:
     # Step 1: Checkout repository
-    - name: Checkout repository
-      uses: actions/checkout@v7
+    steps:
+      # Step 1: Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-    # Step 2: Setup Node.js
-    - name: Setup Node.js 26
-      uses: actions/setup-node@v6
-      with:
-        node-version: '26'
-        cache: npm
-        cache-dependency-path: frontend/package-lock.json
-    
-    # Step 3: Display Node and npm versions
-    - name: Check Node and npm version
-      run: |
-        node --version
-        npm --version
-    
-    # Step 4: Install dependencies
-    - name: Install dependencies
-      run: install ci
-    
-    # Step 5: Check code quality
-    - name: Run Oxlint
-      run: npm run lint
+      # Step 2: Setup Node.js
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      
+      # Step 3: Display Node and npm versions
+      - name: Check Node and npm version
+        run: |
+          node --version
+          npm --version
+      
+      # Step 4: Install dependencies
+      - name: Install dependencies
+        run: install ci
+      
+      # Step 5: Check code quality
+      - name: Run Oxlint
+        run: npm run lint
 
-    # Step 6: Build frontend
-    - name: Build frontend
-      run: npm run build
+      # Step 6: Build frontend
+      - name: Build frontend
+        run: npm run build
 
     
 
