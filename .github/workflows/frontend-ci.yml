@@ -49,7 +49,7 @@ jobs:
       
       # Step 4: Install dependencies
       - name: Install dependencies
-        run: install ci
+        run: npm ci
       
       # Step 5: Check code quality
       - name: Run Oxlint
